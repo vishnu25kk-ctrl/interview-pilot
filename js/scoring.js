@@ -14,6 +14,12 @@ export function labels(question) {
   return question.keyPoints.map(p => question.generated ? p : p.split('|')[0].replaceAll('?', '').replaceAll('.', '-'));
 }
 
+// Speech recognition often writes tech terms as everyday words ("sequel" for SQL).
+const HEARD = [[/\bmy sequel\b/gi,'MySQL'],[/\bno sequel\b/gi,'NoSQL'],[/\bpost ?gres(?: sequel)?\b/gi,'PostgreSQL'],
+  [/\bsequel\b/gi,'SQL'],[/\bpower b\.? ?i\b|\bpower be\b/gi,'Power BI'],[/\bdax\b|\bdacs\b/gi,'DAX'],
+  [/\bjava script\b/gi,'JavaScript'],[/\bpie ?thon\b/gi,'Python'],[/\bsnow flake\b/gi,'Snowflake']];
+export const normalizeSpeech = text => HEARD.reduce((t,[re,to]) => t.replace(re,to), text);
+
 const STOP = new Set(['the','and','for','with','into','from','that','this','your','you','are','was','its','per','one','use','how','what','why']);
 
 // Light stemmer so "filters", "filtered" and "filtering" all match "filter".
@@ -59,7 +65,8 @@ const star = [
   /\b(result|outcome|learned|learnt|reduced|saved|improved|increased|fell|delivered|resolved|finally)\b|\d+%/i
 ];
 
-export function offlineScore(question, text) {
+export function offlineScore(question, raw) {
+  const text = normalizeSpeech(raw);
   const words = countWords(text);
   const covered = [], missed = [];
   const points = labels(question);
