@@ -41,6 +41,16 @@
         <label><input type="checkbox" name="followUp"> Offer one AI follow-up for a shallow answer</label>
         <label><input type="checkbox" name="video"> Video interview: AI interviewer on screen and body-language feedback from your camera (stays on this device)</label>
       </div>
+      <fieldset class="face-pick">
+        <legend>Interviewer photo <span class="muted small">Optional</span></legend>
+        <div class="row">
+          <img id="face-preview" alt="Current interviewer photo" hidden>
+          <input type="file" id="face-file" accept="image/jpeg,image/png,image/webp" aria-describedby="face-note">
+          <button type="button" data-action="clear-face" class="link" id="face-clear" hidden>Use Maya instead</button>
+        </div>
+        <p class="muted small" id="face-note">Shown as your interviewer in video interviews. Use a photo you have the right to use. It stays in this browser and is never uploaded.</p>
+        <p class="small" id="face-error" role="alert"></p>
+      </fieldset>
       <p id="settings-error" role="alert"></p>
       <button type="submit" class="primary">Save settings</button>
     </form>

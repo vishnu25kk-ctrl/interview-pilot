@@ -1,6 +1,8 @@
 const Recognition = globalThis.SpeechRecognition || globalThis.webkitSpeechRecognition;
 export const canListen = Boolean(Recognition);
 export const canSpeak = Boolean(globalThis.speechSynthesis && globalThis.SpeechSynthesisUtterance);
+// Chrome loads its voice list lazily: ask early so the natural voices are ready for question one.
+if (canSpeak) try { speechSynthesis.getVoices(); } catch { /* Voices load later. */ }
 
 export const languages = {
   'en-IN':'English (India)', 'en-US':'English (US)', 'en-GB':'English (UK)',
@@ -55,6 +57,15 @@ export function answerAudio(onClip) {
   return {start,stop,dispose,urls};
 }
 
+// Neural and online voices (Edge "Natural", Chrome "Google", Safari "Premium"/"Enhanced") sound far
+// more human than the default robotic voice. Prefer Indian, then US, then any English accent.
+export function pickVoice(voices = []) {
+  const english = voices.filter(v => /^en\b/i.test(v.lang ?? ''));
+  const rank = v => (/natural|neural/i.test(v.name) ? 40 : /premium|enhanced|online/i.test(v.name) ? 30 : /google/i.test(v.name) ? 20 : 0)
+    + (/en[-_]IN/i.test(v.lang) ? 3 : /en[-_]US/i.test(v.lang) ? 2 : /en[-_]GB/i.test(v.lang) ? 1 : 0);
+  return english.sort((a, b) => rank(b) - rank(a))[0] ?? null;
+}
+
 export function speak(text, onDone, localOnly = false) {
   let ended = false;
   function finish(notice = '') {
@@ -81,7 +92,12 @@ export function speak(text, onDone, localOnly = false) {
       }
       utterance.voice = voice;
       utterance.lang = voice.lang;
+    } else {
+      // Prefer the most human-sounding English voice the device has.
+      const voice = pickVoice(speechSynthesis.getVoices());
+      if (voice) { utterance.voice = voice; utterance.lang = voice.lang; }
     }
+    utterance.rate = 0.97;
     utterance.onstart = () => clearTimeout(watchdog);
     utterance.onend = () => finish();
     utterance.onerror = () => finish('Read aloud stopped. You can still answer.');

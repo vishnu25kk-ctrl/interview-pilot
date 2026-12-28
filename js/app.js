@@ -6,8 +6,9 @@ import {setup, progress, bindSetup} from './setup.js';
 import {review, report, download, setVideoLanguage} from './report.js';
 import {escapeHTML as esc, icon, time} from './ui.js';
 import {learnFor, learnTopic, suggestions, videoLanguages, videoLanguageFor} from './learn.js';
-import {openCamera, liveStatus} from './body.js';
-import {interviewer} from './avatar.js';
+import {openCamera, liveStatus, preloadTracking} from './body.js';
+import {interviewer, photoInterviewer} from './avatar.js';
+import {loadFace, saveFace, clearFace} from './face.js';
 
 const $ = selector => document.querySelector(selector);
 const main = $('#main');
@@ -53,6 +54,7 @@ function page(name, title, subtitle, body, notice = '') {
 function home() {
   session = null;
   page('practice', 'Upload your resume', 'Get interviewed for the job you want.', setup({...defaults, video:canVideo && options.video, canVideo}));
+  if (canVideo && options.video) preloadTracking();
   setupForm = bindSetup($('#setup'),options,start);
 }
 function historyPage() {
@@ -121,9 +123,25 @@ function openSettings() {
   providerChange();
   for (const key of ['read','handsFree','followUp','video']) prefs[key].checked = Boolean(options[key]);
   $('#settings-error').textContent = '';
+  showFace();
   settings.showModal();
 }
 settings.addEventListener('close', () => { prefs.key.value = ''; });
+function showFace(message = '') {
+  const face = loadFace();
+  const preview = $('#face-preview');
+  preview.hidden = !face;
+  if (face) preview.src = face; else preview.removeAttribute('src');
+  $('#face-clear').hidden = !face;
+  $('#face-error').textContent = message;
+  $('#face-file').value = '';
+}
+$('#face-file').addEventListener('change', async event => {
+  const file = event.target.files?.[0];
+  if (!file) return;
+  try { await saveFace(file); showFace('Photo saved. It will appear in your next video interview.'); }
+  catch (error) { showFace(error.message || 'That image could not be read.'); }
+});
 $('#prefs').addEventListener('submit', event => {
   event.preventDefault();
   const updated = {provider:prefs.provider.value, key:prefs.key.value.trim(), read:prefs.read.checked,
@@ -250,13 +268,18 @@ function retry(questions, role) {
   ask();
 }
 
+function interviewerTile() {
+  const face = loadFace();
+  return `<figure class="tile interviewer-tile">${face ? photoInterviewer(face) : interviewer()}<figcaption>${face ? 'AI interviewer' : 'Maya · AI interviewer'}</figcaption></figure>`;
+}
+
 function questionPanel(question) {
   return `<section class="panel interview-panel">
     <div class="row question-meta"><span>${esc(question.category)}</span>
       <span class="timer" role="timer">${icon('clock')}<span id="remaining">${time(question.timeSec)}</span></span></div>
     <progress max="${question.timeSec}" value="${question.timeSec}" aria-label="Time remaining"></progress>
     ${session.video ? `<div class="call">
-      <figure class="tile interviewer-tile">${interviewer()}<figcaption>Maya · AI interviewer</figcaption></figure>
+      ${interviewerTile()}
       <figure class="tile you-tile"><video id="cam" autoplay muted playsinline aria-label="Your camera"></video>
         <figcaption>You</figcaption>
         <div id="cam-live" class="cam-live" aria-hidden="true"><span data-k="eye">Eye contact</span><span data-k="centre">Centred</span><span data-k="light">Lighting</span></div>
@@ -473,6 +496,7 @@ const actions = {
   home: () => busy() ? actions.exit() : home(),
   history: historyPage, learn:()=>learnPage(), settings:openSettings, close:()=>settings.close(),
   'remove-key':()=>{prefs.key.value='';prefs.key.focus();},
+  'clear-face':()=>{clearFace();showFace('Maya is your interviewer again.');$('#face-file').focus();},
   mic:toggleMic, skip:()=>submit(true), submit:()=>submit(),
   again:ask, next:()=>advance(), follow:()=>advance(true),
   offline:()=>{
@@ -551,6 +575,7 @@ main.addEventListener('change',event=>{
     }
   } else if (input.id === 'video-mode') {
     options = {...options, video:input.checked};
+    if (input.checked) preloadTracking();
     try { saveSettings(options); } catch { /* The choice still applies to this visit. */ }
   }
 });

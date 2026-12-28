@@ -34,3 +34,14 @@ export function interviewer() {
     </g>
   </svg>`;
 }
+
+// The interviewer as a photo the user chose (see face.js). Only our own base64 JPEG/PNG/WebP data URLs
+// are accepted, so nothing else can be injected into the page. Voice bars and a gentle head
+// movement show when the interviewer is talking or listening.
+export function photoInterviewer(src) {
+  if (!/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(src ?? '')) return interviewer();
+  return `<div class="avatar photo-avatar" role="img" aria-label="Your AI interviewer">
+    <img src="${src}" alt="">
+    <span class="voice-bars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+  </div>`;
+}

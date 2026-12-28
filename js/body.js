@@ -39,7 +39,7 @@ export function frameSample({face = false, pose = {yaw:0, pitch:0}, look = {gaze
   brightness = 128, motion = 0} = {}) {
   const lookingAtCamera = face && Math.abs(pose.yaw) < 20 && Math.abs(pose.pitch) < 25 && look.gazeAway < 0.55;
   const centred = face && !!nose && nose.x > 0.25 && nose.x < 0.75 && nose.y > 0.2 && nose.y < 0.8;
-  return {face, yaw: pose.yaw, pitch: pose.pitch, gazeAway: look.gazeAway, smile: look.smile,
+  return {face, yaw: pose.yaw, pitch: pose.pitch, roll: pose.roll ?? 0, gazeAway: look.gazeAway, smile: look.smile,
     eye: lookingAtCamera, centred, brightness, motion};
 }
 
@@ -71,18 +71,21 @@ export function summariseBody(samples = [], mode = 'face') {
     const headMove = mean(turns);
     const steady = clamp01(1 - (headMove - 2.5) / 10);
     const warmth = clamp01(smile / 0.15);
+    const level = faces.length ? faces.filter(s => Math.abs(s.roll ?? 0) < 12).length / faces.length : 0;
     score = 10 * (0.35 * eye + 0.2 * presence + 0.1 * centred + 0.15 * steady + 0.1 * warmth + 0.1 * lightScore);
     metrics.push(
       {label:'Eye contact', value:pct(eye), ok:eye >= 0.6},
       {label:'Face in view', value:pct(presence), ok:presence >= 0.9},
       {label:'Centred in frame', value:pct(centred), ok:centred >= 0.8},
       {label:'Head steadiness', value:headMove < 4.5 ? 'Steady' : headMove < 9 ? 'Some movement' : 'Restless', ok:headMove < 9},
+      {label:'Head level', value:pct(level), ok:level >= 0.8},
       {label:'Smiling', value:pct(smile), ok:smile >= 0.1},
       {label:'Lighting', value:brightness < 60 ? 'Too dark' : brightness > 210 ? 'Too bright' : 'Good', ok:lightScore === 1});
     if (presence < 0.9) tips.push('Stay in view of the camera for the whole answer.');
     if (eye < 0.6) tips.push('Look at the camera lens more, especially when you make your main point. Looking at the screen reads as looking down or away.');
     if (presence >= 0.9 && centred < 0.8) tips.push('Sit so your face is in the middle of the frame, with a little space above your head.');
     if (headMove >= 9) tips.push('Keep your head steadier. Pause instead of moving while you think.');
+    if (presence >= 0.9 && level < 0.8) tips.push('Keep your head level. A head tilted to one side for long can look unsure.');
     if (smile < 0.1) tips.push('Smile briefly when you greet and when you finish. It makes you look confident and friendly.');
   } else {
     score = 10 * (0.6 * calmScore + 0.4 * lightScore);
@@ -120,6 +123,12 @@ export function lumaStats(pixels, previous) {
 }
 
 let landmarkerPromise = null;
+// Start downloading face tracking (about 17 MB the first time, then cached) as soon as video mode
+// is chosen, so it is ready by the first question.
+export function preloadTracking() {
+  if (!globalThis.document || !navigator.mediaDevices?.getUserMedia) return;
+  loadLandmarker().catch(() => { /* The interview falls back to basic mode. */ });
+}
 function loadLandmarker() {
   landmarkerPromise ??= (async () => {
     const vision = await import(VISION + '/vision_bundle.mjs');
