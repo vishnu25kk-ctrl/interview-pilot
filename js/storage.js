@@ -4,7 +4,7 @@ import {languages,defaultLanguage} from './speech.js';
 const bank = new Map(questions.map(question=>[question.id,question]));
 const progressKey = 'interviewPilot.progress.v1';
 const preferencesKey = 'interviewPilot.settings.v1';
-const defaults = { provider:'gemini', key:'', read:true, handsFree:false, followUp:true, language:defaultLanguage };
+const defaults = { provider:'gemini', key:'', read:true, handsFree:false, followUp:true, video:false, language:defaultLanguage };
 export const weakThreshold = 7;
 
 function localDay(timestamp) {
@@ -43,7 +43,7 @@ export function loadSettings() {
   options.provider = prefs.provider === 'openai' ? 'openai' : 'gemini';
   if (typeof prefs.key === 'string') options.key = prefs.key;
   if (Object.hasOwn(languages,prefs.language)) options.language = prefs.language;
-  for (const name of ['read','handsFree','followUp']) {
+  for (const name of ['read','handsFree','followUp','video']) {
     if (typeof prefs[name] === 'boolean') options[name] = prefs[name];
   }
   return options;

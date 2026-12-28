@@ -20,7 +20,7 @@ function segments(label,name,values,selected) {
 export const MAX_QUESTIONS = 200;
 export const clampCount = n => Math.min(MAX_QUESTIONS, Math.max(1, Math.round(Number(n)) || 8));
 
-export function setup({level,count,round}) {
+export function setup({level,count,round,video=false,canVideo=true}) {
   return `<form id="setup" class="panel" autocomplete="off">
     <div class="intake">
       <div>
@@ -69,7 +69,8 @@ export function setup({level,count,round}) {
     </div>
     ${segments('Round type','round',Object.keys(rounds),round)}
     <div class="form-footer">
-      <div class="meta">${icon('clock')}<span id="duration"></span><span class="dot"></span>${icon('mic')}Voice or text</div>
+      <div class="meta">${icon('clock')}<span id="duration"></span><span class="dot"></span>${icon('mic')}Voice or text
+        <label class="video-opt"><input type="checkbox" id="video-mode" ${video?'checked':''} ${canVideo?'':'disabled'}> Video interview with body-language feedback</label></div>
       <div class="actions"><button type="button" id="prep" class="secondary" aria-expanded="false" aria-controls="kit" disabled>Prep kit</button>
       <button class="primary start">Start interview ${icon('arrow')}</button></div>
     </div>

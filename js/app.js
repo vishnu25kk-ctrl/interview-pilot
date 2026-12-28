@@ -6,6 +6,8 @@ import {setup, progress, bindSetup} from './setup.js';
 import {review, report, download, setVideoLanguage} from './report.js';
 import {escapeHTML as esc, icon, time} from './ui.js';
 import {learnFor, learnTopic, suggestions, videoLanguages, videoLanguageFor} from './learn.js';
+import {openCamera, liveStatus} from './body.js';
+import {interviewer} from './avatar.js';
 
 const $ = selector => document.querySelector(selector);
 const main = $('#main');
@@ -32,6 +34,7 @@ function header() {
 }
 
 function page(name, title, subtitle, body, notice = '') {
+  if (!['interview','feedback','loading'].includes(name)) closeCamera();
   setupForm?.dispose();
   setupForm = null;
   view = name;
@@ -49,7 +52,7 @@ function page(name, title, subtitle, body, notice = '') {
 
 function home() {
   session = null;
-  page('practice', 'Upload your resume', 'Get interviewed for the job you want.', setup(defaults));
+  page('practice', 'Upload your resume', 'Get interviewed for the job you want.', setup({...defaults, video:canVideo && options.video, canVideo}));
   setupForm = bindSetup($('#setup'),options,start);
 }
 function historyPage() {
@@ -116,7 +119,7 @@ function openSettings() {
   prefs.provider.value = options.provider;
   prefs.language.value = options.language;
   providerChange();
-  for (const key of ['read','handsFree','followUp']) prefs[key].checked = options[key];
+  for (const key of ['read','handsFree','followUp','video']) prefs[key].checked = Boolean(options[key]);
   $('#settings-error').textContent = '';
   settings.showModal();
 }
@@ -124,7 +127,7 @@ settings.addEventListener('close', () => { prefs.key.value = ''; });
 $('#prefs').addEventListener('submit', event => {
   event.preventDefault();
   const updated = {provider:prefs.provider.value, key:prefs.key.value.trim(), read:prefs.read.checked,
-    handsFree:prefs.handsFree.checked, followUp:prefs.followUp.checked, language:prefs.language.value};
+    handsFree:prefs.handsFree.checked, followUp:prefs.followUp.checked, video:prefs.video.checked, language:prefs.language.value};
   try { saveSettings(updated); }
   catch { $('#settings-error').textContent = 'Browser storage is unavailable. Enable it to save settings.'; return; }
   options = updated;
@@ -151,10 +154,64 @@ $('#confirm').addEventListener('close', event => {
 });
 
 function begin(questions, role, round) {
+  closeCamera();
   session = {questions, role, round, results:[], index:0, offline:false, followUpUsed:false, notice:'', ...voicePreferences()};
 }
 function voicePreferences() {
-  return {read:canSpeak && options.read, handsFree:canListen && options.handsFree};
+  return {read:canSpeak && options.read, handsFree:canListen && options.handsFree, video:canVideo && options.video};
+}
+const canVideo = Boolean(navigator.mediaDevices?.getUserMedia);
+
+// Video interview: one camera per session, re-attached to each new page's <video>.
+// Kept outside the session, because home() clears the session before the page changes.
+let camera = null, cameraPromise = null;
+function closeCamera() {
+  camera?.close();
+  camera = null;
+  cameraPromise = null;
+}
+function ensureCamera() {
+  const owner = session;
+  if (cameraPromise) return cameraPromise;
+  const request = cameraPromise = openCamera({onLive:showLive, onMode:showMode}).then(opened => {
+    if (session !== owner || !owner?.video || cameraPromise !== request) { opened.close(); return null; }
+    return camera = opened;
+  });
+  request.catch(() => { if (cameraPromise === request) cameraPromise = null; });
+  return request;
+}
+function showMode(mode) {
+  const status = $('#cam-status');
+  if (status) status.textContent = {face:'Face tracking on · video stays on this device',
+    basic:'Basic mode · lighting and movement only', loading:'Loading face tracking…'}[mode];
+}
+function showLive(sample, mode) {
+  const chips = $('#cam-live');
+  if (!chips || mode === 'loading') return;
+  const status = liveStatus(sample);
+  for (const chip of chips.querySelectorAll('[data-k]')) {
+    const ok = status[chip.dataset.k];
+    chip.classList.toggle('ok', ok);
+    chip.classList.toggle('warn', !ok && (mode === 'face' || chip.dataset.k === 'light'));
+  }
+}
+async function startVideo(current) {
+  try {
+    const active = await ensureCamera();
+    if (!active || turn !== current) return;
+    active.attach($('#cam'));
+    active.begin();
+    showMode(active.mode);
+    $('.call')?.classList.remove('no-cam');
+  } catch {
+    if (turn !== current) return;
+    session.video = false;
+    const box = $('#video');
+    if (box) box.checked = false;
+    $('.call')?.classList.add('no-cam');
+    const status = $('#cam-status');
+    if (status) status.textContent = 'Camera blocked or not found. Allow the camera in your browser, then turn Video interview on again.';
+  }
 }
 function fallback(error) {
   session.offline = true;
@@ -198,13 +255,22 @@ function questionPanel(question) {
     <div class="row question-meta"><span>${esc(question.category)}</span>
       <span class="timer" role="timer">${icon('clock')}<span id="remaining">${time(question.timeSec)}</span></span></div>
     <progress max="${question.timeSec}" value="${question.timeSec}" aria-label="Time remaining"></progress>
+    ${session.video ? `<div class="call">
+      <figure class="tile interviewer-tile">${interviewer()}<figcaption>Maya · AI interviewer</figcaption></figure>
+      <figure class="tile you-tile"><video id="cam" autoplay muted playsinline aria-label="Your camera"></video>
+        <figcaption>You</figcaption>
+        <div id="cam-live" class="cam-live" aria-hidden="true"><span data-k="eye">Eye contact</span><span data-k="centre">Centred</span><span data-k="light">Lighting</span></div>
+      </figure>
+      <p id="cam-status" class="muted small cam-status" role="status">Starting camera…</p>
+    </div>` : ''}
     <div class="prompt">
-      <div class="orb" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+      ${session.video ? '' : '<div class="orb" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>'}
       <h2 id="prompt">${esc(question.q)}</h2>
     </div>
     <div class="options inline-options">
       <label><input type="checkbox" id="read" ${session.read?'checked':''} ${canSpeak?'':'disabled'}>Read aloud</label>
       <label><input type="checkbox" id="hands" ${session.handsFree?'checked':''} ${canListen?'':'disabled'}>Hands-free · submit after 4s of silence</label>
+      <label><input type="checkbox" id="video" ${session.video?'checked':''} ${canVideo?'':'disabled'}>Video interview · body-language feedback</label>
     </div>
     <div class="row answer-title"><label for="answer">Your answer</label><span id="word-count">0 words</span></div>
     <textarea rows="5" id="answer" aria-describedby="prompt mic-notice" placeholder="Start the mic or type your answer here…"></textarea>
@@ -223,15 +289,18 @@ function ask() {
   page('interview', (question.followUp ? 'Follow-up · ' : '') + 'Question '+ (session.index+1)+' of '+session.questions.length,
     session.role+' · '+session.round, questionPanel(question), session.notice);
   session.notice = '';
+  if (session.video) startVideo(current);
   if (session.read) readQuestion(current);
   else startTimer(current);
 }
 
 function readQuestion(current) {
-  $('.orb').classList.add('active');
+  $('.orb')?.classList.add('active');
+  $('.call')?.classList.add('talking');
   current.stopReading = speak(current.question.q, notice => {
+    $('.call')?.classList.remove('talking');
     if (turn !== current || current.submitted) return;
-    $('.orb').classList.remove('active');
+    $('.orb')?.classList.remove('active');
     if (notice) $('#mic-notice').textContent = notice;
     startTimer(current);
   }, current.question.personal || current.question.generated);
@@ -267,7 +336,8 @@ function toggleMic() {
   const prefix = answer.value.trimEnd();
   answer.readOnly = true;
   $('#mic-notice').textContent = 'Listening… Stop the mic to edit.';
-  $('.orb').classList.add('active');
+  $('.orb')?.classList.add('active');
+  $('.call')?.classList.add('listening');
   button.innerHTML = icon('stop')+'Stop mic';
   const onText = text => {
     if (turn !== current) return;
@@ -283,7 +353,8 @@ function toggleMic() {
     current.spokenWords += countWords(text);
     answer.readOnly = current.submitted;
     button.innerHTML = icon('mic')+'Start mic';
-    $('.orb').classList.remove('active');
+    $('.orb')?.classList.remove('active');
+    $('.call')?.classList.remove('listening');
     $('#mic-notice').textContent = notice || 'Microphone stopped. You can edit your answer.';
     if (auto && !current.submitted) submit();
   }
@@ -319,7 +390,8 @@ async function submit(skip = false, expired = false) {
   main.querySelectorAll('button, input').forEach(el=>{el.disabled=true;});
   const answer = skip ? '' : input.value.trim();
   const metrics = delivery(answer,seconds,question.timeSec,skip ? 0 : current.speechSeconds,skip ? 0 : current.spokenWords);
-  const record = {question, answer, delivery:metrics, skipped:!answer, expired};
+  const body = answer && session.video ? camera?.finish() : null;
+  const record = {question, answer, delivery:metrics, skipped:!answer, expired, ...(body ? {body} : {})};
   let feedback;
   if (answer && options.key && !session.offline) {
     $('#mic-notice').innerHTML = 'Reviewing your answer… <button class="link" data-action="offline">Use offline scoring now</button>';
@@ -461,6 +533,17 @@ main.addEventListener('change',event=>{
   } else if (input.id === 'hands') {
     session.handsFree = input.checked;
     turn.mic?.armSilence();
+  } else if (input.id === 'video') {
+    session.video = input.checked;
+    if (!input.checked) closeCamera();
+    if (turn && turn.started === null && !turn.mic) { turn.stopReading?.(); ask(); }
+    else if (input.checked) {
+      announce('Video interview starts with the next question.');
+      $('#mic-notice').textContent = 'Video interview starts with the next question.';
+    }
+  } else if (input.id === 'video-mode') {
+    options = {...options, video:input.checked};
+    try { saveSettings(options); } catch { /* The choice still applies to this visit. */ }
   }
 });
 window.addEventListener('pagehide',()=>{setupForm?.dispose(); if (busy()) exitSession();});

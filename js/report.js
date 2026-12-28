@@ -1,4 +1,5 @@
 import {learnFor, learnTopic, videoLanguageFor} from './learn.js';
+import {bodyOverview} from './body.js';
 let videoLanguage = 'English';
 export const setVideoLanguage = code => { videoLanguage = videoLanguageFor(code); };
 import {dimensions, round1, wpm} from './scoring.js';
@@ -71,8 +72,17 @@ function answerHelp(r) {
     ${rewritten(r) ? `<h3>Your answer, improved</h3><p class="example">${esc(r.better)}</p>
     <p class="muted small">AI rewrite of what you said · Check the facts before practising.</p>` : ''}`;
 }
+// Body-language card for video answers. Not part of the answer score.
+function bodyBlock(b) {
+  if (!b) return '';
+  return `<section class="body-card"><h3>Body language · ${b.score}/10</h3>
+    <ul class="body-metrics">${b.metrics.map(m=>`<li class="${m.ok?'ok':'bad'}">${esc(m.label)}: <b>${esc(m.value)}</b></li>`).join('')}</ul>
+    <ul>${b.tips.map(t=>'<li>'+esc(t)+'</li>').join('')}</ul>
+    <p class="muted small">Measured on this device from your camera${b.mode === 'face' ? ' with face tracking' : ''}. No video is saved or sent. Not included in the answer score.</p></section>`;
+}
+const bodyText = b => b ? '**Body language** — '+b.score+'/10 · '+b.metrics.map(m=>m.label+': '+m.value).join(' · ')+'\n'+b.tips.map(t=>'- '+t).join('\n') : '';
 export function review(r) {
-  return `${dimensionsList(r.scores)}${stats(r.delivery)}
+  return `${dimensionsList(r.scores)}${stats(r.delivery)}${bodyBlock(r.body)}
     <div class="points">${['covered','missed'].map(k=>`<div><h3>${k === 'covered' ? 'Covered' : 'Missed'}</h3>
       ${r[k].length ? '<ul>'+r[k].map(p=>'<li>'+esc(p)+'</li>').join('')+'</ul>' : '<p>None</p>'}</div>`).join('')}</div>
     ${answerHelp(r)}
@@ -87,6 +97,8 @@ export function report(session) {
     <div class="report-top"><div><h2>Overall score</h2><div class="big-score">${s.score}<small> / 10</small></div>
       <p class="muted">${results.length} questions · ${results.filter(r=>r.skipped).length} skipped</p>
       ${dimensionsList(s.scores)}</div>${radar(s.scores)}</div>
+    ${(o => o ? `<section><h2>Body language · ${o.score}/10</h2><p class="muted">Average of ${o.answers} video answer${o.answers === 1 ? '' : 's'}, measured on this device.</p>
+      <ul>${o.tips.map(t=>'<li>'+esc(t)+'</li>').join('')}</ul></section>` : '')(bodyOverview(results))}
     <section><h2>Delivery</h2>${stats(s)}
     ${s.wpm === null ? '<p class="muted small">Speaking pace (WPM) is measured for voice answers. Use the mic to see it.</p>' : ''}</section>
     <section class="insights"><div><h2>Top 3 things to fix</h2><ol>${s.fixes.map(f=>'<li>'+esc(f)+'</li>').join('')}</ol></div>
@@ -119,7 +131,7 @@ export function markdown(session) {
     '## Strongest answer', s.strongest ? quote(s.strongest.question.q+'\n'+s.strongest.answer) : 'No answers submitted.',
     ...session.results.flatMap((r,i)=>['## Question '+(i+1)+' — '+r.score+'/10 · '+(r.skipped?'Skipped':r.mode)
       +(r.attempts > 1 ? ' · Best of '+r.attempts+' attempts' : ''),
-      quote(r.question.q),scoreText(r.scores),deliveryText(r.delivery),'### Your answer',quote(r.answer||'Skipped'),
+      quote(r.question.q),scoreText(r.scores),deliveryText(r.delivery),...(r.body ? [bodyText(r.body)] : []),'### Your answer',quote(r.answer||'Skipped'),
       '**Covered** — '+(r.covered.join(', ')||'None'),'**Missed** — '+(r.missed.join(', ')||'None'),
       verdict(r),'### Correct answer',quote(correctAnswer(r)),
       ...(rewritten(r) ? ['### Your answer, improved',quote(r.better)] : [])])].join('\n\n')+'\n';
