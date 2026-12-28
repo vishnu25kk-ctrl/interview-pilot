@@ -66,8 +66,14 @@ export function setup({level,count,round,video=false,canVideo=true}) {
       </div>
       ${segments('Experience level','experience',levels,levels[level-1])}
       <fieldset><legend><label for="count">Questions</label> <small class="muted">type any number, 1–${MAX_QUESTIONS}</small></legend>
-        <div class="count-row"><input type="number" id="count" name="count" min="1" max="${MAX_QUESTIONS}" step="1" required inputmode="numeric" value="${count}">
-        ${[5,8,12,50,100,500].map(n=>`<button type="button" class="chip" data-count="${n}">${n}</button>`).join('')}</div>
+        <div class="count-row">
+          <div class="stepper">
+            <button type="button" class="step" data-step="-1" aria-label="One question fewer">−</button>
+            <span class="step-field"><input type="number" id="count" name="count" min="1" max="${MAX_QUESTIONS}" step="1" required inputmode="numeric" value="${count}" aria-describedby="count-unit"><small id="count-unit">questions</small></span>
+            <button type="button" class="step" data-step="1" aria-label="One more question">+</button>
+          </div>
+          <div class="count-chips" role="group" aria-label="Quick picks">
+          ${[5,8,12,50,100,500].map(n=>`<button type="button" class="chip" data-count="${n}">${n}</button>`).join('')}</div></div>
         <p id="count-note" class="muted small" hidden></p></fieldset>
     </div>
     ${segments('Round type','round',Object.keys(rounds),round)}
@@ -352,6 +358,12 @@ export function bindSetup(form, options, start) {
     }
   };
   form.addEventListener('click', event=>{
+    const step = event.target.closest('[data-step]');
+    if (step) {
+      count.value = clampCount(Math.max(1, (Number(count.value) || 0) + Number(step.dataset.step)));
+      refresh();
+      return;
+    }
     const chip = event.target.closest('[data-count]');
     if (!chip) return;
     count.value = chip.dataset.count;
