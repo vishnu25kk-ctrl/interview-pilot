@@ -418,3 +418,6 @@ th button {width:100%;justify-content:flex-start;text-align:left;line-height:1.4
   .radar {max-width:255px}
   .insights,.points {grid-template-columns:1fr 1fr}
 }
+
+.correct-answer{border-left:4px solid var(--accent, #5eead4);padding:.2rem 0 .2rem 1rem;margin:1rem 0}
+.correct-answer .verdict{font-weight:600;margin:0 0 .6rem}

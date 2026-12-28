@@ -38,13 +38,28 @@ function stats(d) {
 function dimensionsList(scores) {
   return `<dl class="stats dimensions">${dimensions.map(k=>`<div><dt>${k}</dt><dd>${scores[k]}<small> / 10</small></dd></div>`).join('')}</dl>`;
 }
+export const correctAnswer = r => r.ideal || r.question.modelAnswer;
+const rewritten = r => r.mode === 'AI' && !r.referenceOnly && r.better && r.better !== correctAnswer(r);
+export function verdict(r) {
+  if (r.skipped) return 'You skipped this question. Here is how to answer it.';
+  if (r.scores.Accuracy < 4) return 'Your answer did not cover what the question asks. Study the correct answer below.';
+  if (r.score < 7) return 'Partly right. Compare your answer with the correct answer below.';
+  return 'Good answer. Compare it with the model answer to make it even stronger.';
+}
+function answerHelp(r) {
+  return `<div class="correct-answer"><p class="verdict">${esc(verdict(r))}</p>
+    <h3>Correct answer</h3>
+    <p class="example">${esc(correctAnswer(r))}</p>
+    <p class="muted small">${r.ideal ? 'AI model answer' : 'Model answer'}${/\[/.test(correctAnswer(r)) ? ' · Replace the [brackets] with your own details.' : ''}</p>
+    ${r.question.tip ? `<p class="small"><strong>How to answer:</strong> ${esc(r.question.tip)}</p>` : ''}</div>
+    ${rewritten(r) ? `<h3>Your answer, improved</h3><p class="example">${esc(r.better)}</p>
+    <p class="muted small">AI rewrite of what you said · Check the facts before practising.</p>` : ''}`;
+}
 export function review(r) {
   return `${dimensionsList(r.scores)}${stats(r.delivery)}
     <div class="points">${['covered','missed'].map(k=>`<div><h3>${k === 'covered' ? 'Covered' : 'Missed'}</h3>
       ${r[k].length ? '<ul>'+r[k].map(p=>'<li>'+esc(p)+'</li>').join('')+'</ul>' : '<p>None</p>'}</div>`).join('')}</div>
-    <h3>Say it better</h3>
-    <p class="example">${esc(r.better)}</p>
-    <p class="muted small">${r.mode === 'AI' && !r.referenceOnly ? 'AI rewrite · Check the facts before practising.' : 'Reference answer · Adapt it to your own experience.'}</p>
+    ${answerHelp(r)}
     ${r.answer ? `<details><summary>Your answer ${icon('down')}</summary><p class="verbatim">${esc(r.answer)}</p></details>` : ''}`;
 }
 
@@ -89,7 +104,8 @@ export function markdown(session) {
     ...session.results.flatMap((r,i)=>['## Question '+(i+1)+' — '+r.score+'/10 · '+(r.skipped?'Skipped':r.mode),
       quote(r.question.q),scoreText(r.scores),deliveryText(r.delivery),'### Your answer',quote(r.answer||'Skipped'),
       '**Covered** — '+(r.covered.join(', ')||'None'),'**Missed** — '+(r.missed.join(', ')||'None'),
-      '### Say it better',quote(r.better)])].join('\n\n')+'\n';
+      verdict(r),'### Correct answer',quote(correctAnswer(r)),
+      ...(rewritten(r) ? ['### Your answer, improved',quote(r.better)] : [])])].join('\n\n')+'\n';
 }
 
 export function download(session) {

@@ -497,53 +497,66 @@ add('project','Recovery',3,105,'A project is behind schedule and confidence is s
 const templates = [
   ['Walk me through this part of your resume: “{highlight}”. What did you personally contribute?',
     ['goal|objective|needed','responsibility|owned|my role','action|steps|I took','result|outcome|impact'],
-    'Explain the goal, your responsibility and one specific action you took. Separate your contribution from the team’s work and describe the result.'],
+    'Explain the goal, your responsibility and one specific action you took. Separate your contribution from the team’s work and describe the result.',
+    'In that work my goal was [the business need]. I was personally responsible for [your part]. I {action} and checked it with [the team or user]. As a result, [the outcome, ideally with a number such as time saved or errors reduced]. The team handled [their part]; my contribution was [your specific piece].'],
   ['How have you used {skill} in a real task, placement or project?',
     ['task|problem|goal|project|built|created|loaded|load|transformed|transform|automated|migrated|analysed|analyzed|designed|wrote|queries|report',
      'choice|because|reason|so that|chose|instead|in order to|to improve|to reduce|needed to',
      'result|outcome|verified|validated|tested|checked|reduced|improved|saved|faster|accurate|delivered'],
-    'Describe a specific task, the reason for your choice and how you applied the skill. Explain how you verified the result.'],
+    'Describe a specific task, the reason for your choice and how you applied the skill. Explain how you verified the result.',
+    'In my last project I used {skill} to [the task, for example load and transform data for a monthly report]. I chose {skill} because [reason, for example it handled the data volume and the team already supported it]. I built [what you made] step by step and tested it against [a known source or expected output]. The result was [outcome, for example the report refreshed in 5 minutes instead of 2 hours, with matching totals].'],
   ['Which experience best prepares you for the role of {role}?',
     ['requirement|responsibility|need','example|experience|project','evidence|result|impact'],
-    'Choose one responsibility of the role and give an example of similar work. Explain the result and how that experience transfers.'],
+    'Choose one responsibility of the role and give an example of similar work. Explain the result and how that experience transfers.',
+    'The {role} role needs [key responsibility from the job description]. My closest experience is [project or job], where I [what you did]. That delivered [result]. It prepared me because I have already handled [the same kind of problem], so I could contribute from the start.'],
   ['Your resume mentions “{highlight}”. What was the hardest decision and what options did you consider?',
     ['constraint|challenge|limit','options|alternatives|trade.off','decision|chose|selected','outcome|result|impact'],
-    'Name the constraint, compare two options and explain your decision. Share the outcome and what you would reconsider today.'],
+    'Name the constraint, compare two options and explain your decision. Share the outcome and what you would reconsider today.',
+    'The hardest decision was [the decision]. The constraint was [time, budget, data quality or people]. I compared [option A], which was [pro and con], with [option B], which was [pro and con]. I chose [option] because [reason]. The outcome was [result]. Today I would also [what you would reconsider].'],
   ['How did you learn {skill}, and how do you know when you need help with it?',
     ['practice|practise|training','feedback|review|test','limits|help|support'],
-    'Describe your training and practice, the feedback that showed progress and the limits that would lead you to seek help.'],
+    'Describe your training and practice, the feedback that showed progress and the limits that would lead you to seek help.',
+    'I learned {skill} through [course, self-study or on-the-job training] and practised it on [real tasks]. Feedback from [reviewer or tests] showed my progress, for example [a mistake I stopped making]. I ask for help when [the limit, for example the problem affects production or is outside my experience], and I explain what I have already tried.'],
   ['What would you prioritise during your first 90 days in the role of {role}?',
     ['learn|listen|understand','priorities|goal|plan','measure|feedback|review'],
-    'First I would learn how the team works, then agree on priorities with my manager, deliver one useful change and review its impact with the team.'],
+    'First I would learn how the team works, then agree on priorities with my manager, deliver one useful change and review its impact with the team.',
+    'First I would listen and learn how the team works, the tools and the main pain points. Next I would agree on two or three priorities with my manager for the {role} role. Then I would deliver one small but useful improvement, such as [example]. Finally I would review its impact with the team and use that feedback to plan the next steps.'],
   ['Thinking about “{highlight}”, how did you judge whether the work succeeded?',
     ['baseline|before|starting point','measure|metric|feedback','result|impact|outcome'],
-    'Explain the starting point, the measure or feedback you used and the result. Be specific about what you could and could not verify.'],
+    'Explain the starting point, the measure or feedback you used and the result. Be specific about what you could and could not verify.',
+    'Before the work, the starting point was [baseline, for example a report that took 2 days]. I measured success by [metric or feedback], which I agreed on with [stakeholder]. Afterwards [result, for example it took 2 hours and users stopped reporting errors]. What I could verify was [measured part], and what I could not was [the rest].'],
   ['When would you choose a different approach instead of using {skill}?',
     ['constraint|limit|risk','alternative|option|instead','compare|trade.off|because'],
-    'Identify a constraint that makes the skill a poor fit. Describe an alternative and compare the likely outcomes, risks and effort.'],
+    'Identify a constraint that makes the skill a poor fit. Describe an alternative and compare the likely outcomes, risks and effort.',
+    '{skill} is a poor fit when [constraint, for example the data is tiny, the deadline is today or the team cannot maintain it]. In that case I would use [alternative] instead. I compare them on effort, risk and the expected outcome. For example, [a situation where you picked the simpler option and why it worked].'],
   ['Which gap between your experience and the {role} role would you work on first?',
     ['gap|skill|experience','plan|practice|training','feedback|progress|check'],
-    'Name a specific gap and its effect on the work. Suggest a realistic practice plan and a way to check progress with feedback.'],
+    'Name a specific gap and its effect on the work. Suggest a realistic practice plan and a way to check progress with feedback.',
+    'The gap I would work on first is [specific skill or experience], because the {role} role needs it for [task]. My plan is [course, practice project or shadowing] for [time period]. I would check my progress by [feedback from a manager, a test or a finished piece of work].'],
   ['What would you change if you repeated the work described as “{highlight}”?',
     ['lesson|learned|feedback','change|adjust|instead','measure|test|check'],
-    'Describe a lesson based on real feedback, one change you would make and how you would test whether it helped.'],
+    'Describe a lesson based on real feedback, one change you would make and how you would test whether it helped.',
+    'My main lesson came from [feedback or problem]. If I repeated it, I would [one specific change, for example agree requirements earlier or add automated checks]. I would test whether that helped by [measure, for example fewer review comments or a faster delivery].'],
   ['How would you show a new colleague the most important part of {skill}?',
     ['goal|purpose|need','example|demonstrate|show','check|practice|feedback'],
-    'Set a practical goal, demonstrate a short example and let the colleague try it. Check their work and give specific feedback.'],
+    'Set a practical goal, demonstrate a short example and let the colleague try it. Check their work and give specific feedback.',
+    'I would start with the goal: why {skill} matters for their work. Then I would show one short real example, such as [example], and explain each step. Next I would let them try a similar task themselves, review it together and give specific feedback on what to improve.'],
   ['What would excellent work look like in the {role} role, and where have you demonstrated it?',
     ['standard|criteria|expectations','example|project|task','outcome|result|evidence'],
-    'Describe a clear standard for the role and give an example from your experience. Close with evidence of the outcome and what it taught you.']
+    'Describe a clear standard for the role and give an example from your experience. Close with evidence of the outcome and what it taught you.',
+    'Excellent work in the {role} role means [clear standard, for example accurate, on time and easy for others to use]. I demonstrated it when [example project], where I [what you did]. The outcome was [evidence such as feedback or a measurable result], and it taught me [lesson].']
 ];
 
 function personalQuestions(title, profile, level) {
   const {skills=[],highlights=[]} = profile;
-  return templates.flatMap(([prompt,keyPoints,modelAnswer],i) => {
+  return templates.flatMap(([prompt,keyPoints,tip,sample],i) => {
     const index = Math.floor(i/3);
     const values = {role:title, skill:skills[index] || skills[0], highlight:highlights[index] || highlights[0]};
     const field = prompt.match(/\{(\w+)\}/)[1];
     if (!values[field]) return [];
     return [{id:'template-'+i, role:'generic', category:field === 'role' ? 'Role fit' : 'Resume',
-      q:prompt.replace('{'+field+'}',()=>values[field]), keyPoints, modelAnswer, timeSec:90,
+      q:prompt.replace('{'+field+'}',()=>values[field]), keyPoints, tip, timeSec:90,
+      modelAnswer:sample.replace(/\{(\w+)\}/g,(_,k)=>k === 'action' ? '[the action you took]' : values[k] || 'it'),
       difficulty:level, behavioural:false, personal:true}];
   });
 }
