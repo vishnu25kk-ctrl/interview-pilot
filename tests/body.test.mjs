@@ -70,8 +70,10 @@ test('brightness and motion from pixels', () => {
   assert.equal(Math.round(lumaStats(grey(140), first.luma).motion), 40);
 });
 
-test('interviewer avatar is an accessible SVG with animated parts', () => {
-  const svg = interviewer();
-  assert.match(svg, /role="img"/);
-  for (const part of ['av-lid', 'av-open', 'av-head']) assert.ok(svg.includes(part), part);
+test('interviewer tile shows the InterviewPilot AI name with animated parts', () => {
+  const html = interviewer();
+  assert.match(html, /role="img"/);
+  assert.match(html, /InterviewPilot <em>AI<\/em>/);
+  assert.doesNotMatch(html, /Maya/);
+  for (const part of ['brand-mark', 'ring', 'voice-bars']) assert.ok(html.includes(part), part);
 });

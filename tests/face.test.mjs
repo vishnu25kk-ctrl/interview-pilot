@@ -39,12 +39,12 @@ test('interviewer photo storage only returns image data URLs', () => {
   assert.equal(loadFace({getItem() { throw new Error('blocked'); }}), '');
 });
 
-test('photoInterviewer shows a valid photo and falls back to Maya otherwise', () => {
+test('photoInterviewer shows a valid photo and falls back to the InterviewPilot AI tile otherwise', () => {
   const html = photoInterviewer('data:image/jpeg;base64,AbC+/=');
   assert.match(html, /photo-avatar/);
   assert.match(html, /voice-bars/);
-  assert.match(photoInterviewer('data:image/jpeg;base64,x" onerror="alert(1)'), /Maya/);
-  assert.match(photoInterviewer('https://example.com/a.jpg'), /Maya/);
+  assert.match(photoInterviewer('data:image/jpeg;base64,x" onerror="alert(1)'), /brand-avatar/);
+  assert.match(photoInterviewer('https://example.com/a.jpg'), /brand-avatar/);
 });
 
 test('a tilted head is reported with a tip', () => {

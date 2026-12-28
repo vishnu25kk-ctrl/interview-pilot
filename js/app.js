@@ -270,7 +270,7 @@ function retry(questions, role) {
 
 function interviewerTile() {
   const face = loadFace();
-  return `<figure class="tile interviewer-tile">${face ? photoInterviewer(face) : interviewer()}<figcaption>${face ? 'AI interviewer' : 'Maya · AI interviewer'}</figcaption></figure>`;
+  return `<figure class="tile interviewer-tile">${face ? photoInterviewer(face) + '<figcaption>InterviewPilot AI</figcaption>' : interviewer()}</figure>`;
 }
 
 function questionPanel(question) {
@@ -496,7 +496,7 @@ const actions = {
   home: () => busy() ? actions.exit() : home(),
   history: historyPage, learn:()=>learnPage(), settings:openSettings, close:()=>settings.close(),
   'remove-key':()=>{prefs.key.value='';prefs.key.focus();},
-  'clear-face':()=>{clearFace();showFace('Maya is your interviewer again.');$('#face-file').focus();},
+  'clear-face':()=>{clearFace();showFace('Photo removed. The InterviewPilot AI tile is back.');$('#face-file').focus();},
   mic:toggleMic, skip:()=>submit(true), submit:()=>submit(),
   again:ask, next:()=>advance(), follow:()=>advance(true),
   offline:()=>{
