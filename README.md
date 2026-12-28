@@ -6,7 +6,25 @@ InterviewPilot is a browser-based mock interview coach for any occupation or car
 
 Built for the GeeksforGeeks × OpenAI **Build with Codex** contest.
 
+**[▶ Try it live](https://vishnu25kk-ctrl.github.io/interview-pilot/)** · **[Watch the 75-second demo](docs/demo.mp4)** · no sign-up, works without an API key
+
 ![InterviewPilot with a fictional nursing resume, detected experience, skills and interview settings](docs/screenshot.png)
+
+### Why it exists
+
+Most people walk into interviews without ever hearing a real question out loud. Paid mock-interview tools cost money, focus on software jobs, and send your resume to their servers. InterviewPilot is free, works for **any job**, from nurse or teacher to sales rep or engineer, and keeps the resume in your browser.
+
+| Resume in, role detected | Tailored question | Instant feedback | Report |
+|---|---|---|---|
+| ![Detected role and skills](docs/gallery/2-resume-detected.png) | ![Resume-based question](docs/gallery/3-question.png) | ![AI scoring with covered and missed points](docs/gallery/4-ai-feedback.png) | ![Report with radar chart](docs/gallery/5-report.png) |
+
+**What it does**
+
+- **Resume-first:** drop a PDF, Word, TXT or Markdown resume. It is parsed in the browser and the role, experience and skills are detected for you to confirm or edit.
+- **Any job:** 155 built-in questions across 12 role packs, resume-based templates, and an "Other" option for any title. With a free Gemini key, questions are generated from your own resume and the job description.
+- **Feels like a real interview:** questions are read aloud, you answer by voice or text against a timer, hands-free mode submits after a pause, and the AI asks one follow-up when an answer is shallow.
+- **Coaching, not just a score:** accuracy, depth, structure (STAR) and communication, covered and missed points, a "say it better" rewrite that never invents experience, plus filler words and speaking pace.
+- **Gets you better over time:** a report with a radar chart and the top three fixes, Markdown and PDF export, history, and spaced repetition for weak questions.
 
 ## Run locally
 
@@ -108,7 +126,16 @@ For a browser smoke test, upload [the fictional TXT resume](tests/fixtures/mira-
 
 ## Built with Codex
 
-Codex translated the specification into native browser modules, wrote the question bank and offline rubric, and built the interface around a paper-plane illustration. It exercised timed practice, AI fallback, keyboard controls, report downloads, printing and saved history in Chromium. Regression tests cover interrupted speech recognition and prevent generated private text from entering saved progress.
+InterviewPilot was built in a day with OpenAI Codex (`codex exec`) doing the implementation, and a human doing product direction, review and real-world testing.
+
+1. **Spec to working app.** The product was written up as [SPEC.md](SPEC.md): constraints (static site, no backend, works offline), features in priority order, and a quality bar. Codex turned it into native ES modules, a 64-question bank, the offline rubric, the interface and a Node test suite. It also checked the flow in Chromium from 360 px to desktop.
+2. **Change request: any job, resume first.** Testing showed the first version only served data roles. [CHANGE-1-ALL-JOBS.md](CHANGE-1-ALL-JOBS.md) asked Codex to rebuild around resume upload. It added in-browser PDF/DOCX parsing, role detection, 12 role packs (155 questions), resume templates and a resume deep-dive round, all with fictional test fixtures.
+3. **Human review caught what tests could not.** Live testing found three real problems, each fixed with a regression test:
+   - Google had retired `gemini-2.5-flash` for new keys, so AI scoring would have failed for new users. The app now uses `gemini-3.5-flash-lite` and falls back automatically when a model is retired or overloaded.
+   - The offline rubric only matched exact phrases, so a partly right answer scored 0. It now matches word variants and gives partial credit.
+   - A resume pasted into the job field made the candidate's **name** the job title. Titles are now only taken from lines that read like one, and the resume box opens in the right place.
+
+The result: 40 passing tests, a live site, and an app that a nurse, a teacher or a Power BI developer can each use in under a minute.
 
 ## Roadmap
 
