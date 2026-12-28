@@ -576,19 +576,25 @@ const templates = [
     'Excellent work in the {role} role means [clear standard, for example accurate, on time and easy for others to use]. I demonstrated it when [example project], where I [what you did]. The outcome was [evidence such as feedback or a measurable result], and it taught me [lesson].']
 ];
 
-function personalQuestions(title, profile, level) {
+// all=false: one question per template (used for normal sessions).
+// all=true: every template for every skill and highlight on the resume (used for long sessions).
+function personalQuestions(title, profile, level, all = false) {
   const {skills=[],highlights=[]} = profile;
   return templates.flatMap(([prompt,keyPoints,tip,sample],i) => {
-    const index = Math.floor(i/3);
-    const values = {role:title, skill:skills[index] || skills[0], highlight:highlights[index] || highlights[0]};
     const field = prompt.match(/\{(\w+)\}/)[1];
+    const index = Math.floor(i/3);
+    const choices = !all || field === 'role' ? [index]
+      : (field === 'skill' ? skills : highlights).map((_, j) => j);
+    return choices.flatMap(j => {
+    const values = {role:title, skill:skills[j] || skills[0], highlight:highlights[j] || highlights[0]};
     if (!values[field]) return [];
-    return [{id:'template-'+i, role:'generic', category:field === 'role' ? 'Role fit' : 'Resume',
+    return [{id:'template-'+i+(all && field !== 'role' ? '-'+j : ''), role:'generic', category:field === 'role' ? 'Role fit' : 'Resume',
       q:prompt.replace('{'+field+'}',()=>values[field]), keyPoints, tip, timeSec:90,
       ...(field === 'skill' && values.skill ? {skill:values.skill} : {}),
       pointLabels:keyPoints.map(p => FRIENDLY[p.split('|')[0]] ?? p.split('|')[0]),
       modelAnswer:(field === 'skill' && i === 1 && skillSample(values.skill)) || sample.replace(/\{(\w+)\}/g,(_,k)=>k === 'action' ? '[the action you took]' : values[k] || 'it'),
       difficulty:level, behavioural:false, personal:true}];
+    });
   });
 }
 
@@ -616,12 +622,27 @@ export function selectQuestions(config, profile = {}) {
   // Long sessions: add the remaining unique questions, closest to the role first.
   const {role, round, level, count} = config;
   const seen = new Set(base.map(q => q.q));
-  const personal = personalQuestions(config.title === 'General interview' ? '' : config.title || packs[role]?.title, profile, level);
+  const personal = personalQuestions(config.title === 'General interview' ? '' : config.title || packs[role]?.title, profile, level, true);
   const groups = round === 'HR' ? [questions.filter(q => q.behavioural)]
     : [questions.filter(q => q.role === role && !q.behavioural), personal, questions.filter(q => q.role === 'generic'),
        ...(round === 'Technical' ? [] : [questions.filter(q => q.behavioural)])];
   const extra = groups.flatMap(g => pick(g, level, g.length)).filter(q => !seen.has(q.q) && seen.add(q.q));
-  return [...base, ...extra].slice(0, count);
+  const unique = [...base, ...extra];
+  if (unique.length >= count) return unique.slice(0, count);
+  // Asked for more than the built-in bank holds (for example 500 without an AI key): give exactly
+  // that many by repeating the bank in a fresh order as "practice again" rounds. Repeats get their
+  // own IDs so the spaced-review queue only tracks the original questions.
+  const all = [...unique];
+  for (let pass = 2; all.length < count && unique.length; pass++) {
+    const shuffled = pick(unique, level, unique.length);
+    all.push(...shuffled.slice(0, count - all.length).map(q => ({...q, id:q.id + '~' + pass, repeat:pass})));
+  }
+  return all;
+}
+
+// How many different questions the built-in bank can give for this setup.
+export function uniqueCount(questions) {
+  return questions.filter(q => !q.repeat).length;
 }
 
 function selectBase({role, title, round, level, count}, profile = {}) {

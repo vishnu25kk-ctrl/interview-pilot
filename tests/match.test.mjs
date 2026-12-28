@@ -36,10 +36,11 @@ test('gap questions fit the selected round and count and have an assessable answ
   for (const round of ['Technical','Mixed','HR','Resume deep-dive']) {
     for (const count of [1,5,100]) {
       const set = selectQuestions({role:'software', title:'Software Engineer', round, level:2, count},profile);
-      const gaps = set.filter(q=>q.q.startsWith('The job asks for '));
+      const fresh = set.filter(q=>!q.repeat);
+      const gaps = fresh.filter(q=>q.q.startsWith('The job asks for '));
       assert.equal(gaps.length, ['Technical','Mixed'].includes(round) ? Math.min(2,count) : 0);
-      assert.equal(new Set(set.map(q=>q.q)).size,set.length);
-      if (count < 100) assert.equal(set.length,count);
+      assert.equal(new Set(fresh.map(q=>q.q)).size,fresh.length);
+      assert.equal(set.length,count);
       if (round==='Mixed' && count===5) assert.ok(set.some(q=>q.behavioural));
       gaps.forEach((q,i)=>{
         assert.equal(q.q,`The job asks for ${profile.gaps[i]}. How would you get up to speed with it, and what related experience can you show?`);

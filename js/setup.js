@@ -6,7 +6,7 @@ import {localProfile, levelFor, packFor, packs} from './roles.js';
 import {jobMatch} from './match.js';
 import {detectProfile, tailor} from './ai.js';
 import {pitch, improvePitch, interviewerQuestions, studySheet, studyMarkdown} from './prep.js';
-import {selectQuestions} from '../data/questions.js';
+import {selectQuestions, uniqueCount} from '../data/questions.js';
 
 const levels = ['Fresher','2–5 yrs','5+ yrs'];
 const rounds = {Technical:'Technical / role-specific', HR:'Behavioural / HR', Mixed:'Mixed', 'Resume deep-dive':'Resume deep-dive'};
@@ -17,8 +17,11 @@ function segments(label,name,values,selected) {
     <span>${rounds[value] ?? value}</span></label>`).join('')}</div></fieldset>`;
 }
 
-export const MAX_QUESTIONS = 200;
+export const MAX_QUESTIONS = 1000;
 export const clampCount = n => Math.min(MAX_QUESTIONS, Math.max(1, Math.round(Number(n)) || 8));
+
+export const duration = minutes => minutes < 60 ? minutes + ' min'
+  : Math.floor(minutes / 60) + ' h' + (minutes % 60 ? ' ' + minutes % 60 + ' min' : '');
 
 export function setup({level,count,round,video=false,canVideo=true}) {
   return `<form id="setup" class="panel" autocomplete="off">
@@ -64,7 +67,7 @@ export function setup({level,count,round,video=false,canVideo=true}) {
       ${segments('Experience level','experience',levels,levels[level-1])}
       <fieldset><legend><label for="count">Questions</label> <small class="muted">type any number, 1–${MAX_QUESTIONS}</small></legend>
         <div class="count-row"><input type="number" id="count" name="count" min="1" max="${MAX_QUESTIONS}" step="1" required inputmode="numeric" value="${count}">
-        ${[5,8,12,50,100].map(n=>`<button type="button" class="chip" data-count="${n}">${n}</button>`).join('')}</div>
+        ${[5,8,12,50,100,500].map(n=>`<button type="button" class="chip" data-count="${n}">${n}</button>`).join('')}</div>
         <p id="count-note" class="muted small" hidden></p></fieldset>
     </div>
     ${segments('Round type','round',Object.keys(rounds),round)}
@@ -180,10 +183,11 @@ export function bindSetup(form, options, start) {
     questions = selectQuestions(config, profile);
     form.querySelectorAll('[data-count]').forEach(chip=>chip.setAttribute('aria-pressed', String(Number(chip.dataset.count) === config.count)));
     const note = find('#count-note');
-    note.hidden = questions.length >= config.count || Boolean(options.key);
-    note.textContent = `Without an AI key there are ${questions.length} built-in questions for this role and round, so you will get ${questions.length}. Add a Gemini key in Settings to get all ${config.count}.`;
+    const different = uniqueCount(questions);
+    note.hidden = different >= config.count || Boolean(options.key);
+    note.textContent = `You will get all ${config.count} questions. Without an AI key, ${different} are different and the rest come back as “Practice again” rounds in a new order. Add a free Gemini key in Settings to get ${config.count} different questions.`;
     const minutes = Math.ceil(questions.reduce((total,q)=>total+q.timeSec,0)/60);
-    find('#duration').textContent = 'About ' + minutes + ' min';
+    find('#duration').textContent = 'About ' + duration(minutes);
     find('#preview').hidden = !hasText() && role.value !== 'other' && !editedTitle;
     title.required = !find('#preview').hidden && (role.value === 'other' || editedTitle);
     title.setCustomValidity(title.required && !chosen ? 'Please enter a target role.' : '');

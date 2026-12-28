@@ -275,7 +275,7 @@ function interviewerTile() {
 
 function questionPanel(question) {
   return `<section class="panel interview-panel">
-    <div class="row question-meta"><span>${esc(question.category)}</span>
+    <div class="row question-meta"><span>${esc(question.category)}${question.repeat ? ' · Practice again' : ''}</span>
       <span class="timer" role="timer">${icon('clock')}<span id="remaining">${time(question.timeSec)}</span></span></div>
     <progress max="${question.timeSec}" value="${question.timeSec}" aria-label="Time remaining"></progress>
     ${session.video ? `<div class="call">
@@ -458,6 +458,7 @@ function showFeedback(result) {
       ${review(result)}
       ${result.followUp ? `<div class="follow"><h3>Optional follow-up</h3><p>${esc(result.followUp.q)}</p><button data-action="follow" class="secondary">Answer follow-up</button></div>` : ''}
       <div class="actions"><button class="secondary" data-action="again">Try again</button>
+      ${last ? '' : `<button class="secondary" data-action="finish">Finish &amp; see report</button>`}
       <button class="primary" data-action="next">${last?'View report':'Next question'} ${icon('arrow')}</button></div>
     </section>`,notice);
   showPlayback();
@@ -499,6 +500,8 @@ const actions = {
   'clear-face':()=>{clearFace();showFace('Photo removed. The InterviewPilot AI tile is back.');$('#face-file').focus();},
   mic:toggleMic, skip:()=>submit(true), submit:()=>submit(),
   again:ask, next:()=>advance(), follow:()=>advance(true),
+  // Long sessions (for example 500 questions) can stop after any answer and still get a full report.
+  finish:()=>{ session.questions.length = session.index + 1; advance(); },
   offline:()=>{
     pending?.abort();
     session.offline = true;
