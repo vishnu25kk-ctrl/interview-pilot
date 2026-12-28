@@ -91,6 +91,7 @@ export function bindSetup(form, options, start) {
     config = {role:pack, title:chosen || 'General interview', level, experience:experience.value,
       count:clampCount(count.value),round:round.value};
     questions = selectQuestions(config, profile);
+    form.querySelectorAll('[data-count]').forEach(chip=>chip.setAttribute('aria-pressed', String(Number(chip.dataset.count) === config.count)));
     const note = find('#count-note');
     note.hidden = questions.length >= config.count || Boolean(options.key);
     note.textContent = `Without an AI key there are ${questions.length} built-in questions for this role and round, so you will get ${questions.length}. Add a Gemini key in Settings to get all ${config.count}.`;
