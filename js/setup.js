@@ -15,6 +15,9 @@ function segments(label,name,values,selected) {
     <span>${rounds[value] ?? value}</span></label>`).join('')}</div></fieldset>`;
 }
 
+export const MAX_QUESTIONS = 200;
+export const clampCount = n => Math.min(MAX_QUESTIONS, Math.max(1, Math.round(Number(n)) || 8));
+
 export function setup({level,count,round}) {
   return `<form id="setup" class="panel" autocomplete="off">
     <div class="intake">
@@ -56,7 +59,10 @@ export function setup({level,count,round}) {
         </select>
       </div>
       ${segments('Experience level','experience',levels,levels[level-1])}
-      ${segments('Questions','count',[5,8,12],count)}
+      <fieldset><legend><label for="count">Questions</label> <small class="muted">type any number, 1–${MAX_QUESTIONS}</small></legend>
+        <div class="count-row"><input type="number" id="count" name="count" min="1" max="${MAX_QUESTIONS}" step="1" required inputmode="numeric" value="${count}">
+        ${[5,8,12,50,100].map(n=>`<button type="button" class="chip" data-count="${n}">${n}</button>`).join('')}</div>
+        <p id="count-note" class="muted small" hidden></p></fieldset>
     </div>
     ${segments('Round type','round',Object.keys(rounds),round)}
     <div class="form-footer">
@@ -83,8 +89,11 @@ export function bindSetup(form, options, start) {
     const pack = manual ? role.value : packFor(chosen);
     const level = levels.indexOf(experience.value)+1;
     config = {role:pack, title:chosen || 'General interview', level, experience:experience.value,
-      count:Number(count.value),round:round.value};
+      count:clampCount(count.value),round:round.value};
     questions = selectQuestions(config, profile);
+    const note = find('#count-note');
+    note.hidden = questions.length >= config.count || Boolean(options.key);
+    note.textContent = `Without an AI key there are ${questions.length} built-in questions for this role and round, so you will get ${questions.length}. Add a Gemini key in Settings to get all ${config.count}.`;
     const minutes = Math.ceil(questions.reduce((total,q)=>total+q.timeSec,0)/60);
     find('#duration').textContent = 'About ' + minutes + ' min';
     find('#preview').hidden = !hasText() && role.value !== 'other' && !editedTitle;
@@ -237,6 +246,13 @@ export function bindSetup(form, options, start) {
       refresh();
     }
   };
+  form.addEventListener('click', event=>{
+    const chip = event.target.closest('[data-count]');
+    if (!chip) return;
+    count.value = chip.dataset.count;
+    refresh();
+  });
+  count.addEventListener('input', ()=>{ if (count.value && count.checkValidity()) refresh(); });
   form.onchange = event=>{
     const input = event.target;
     if (input === resume || input === job) {
@@ -250,6 +266,7 @@ export function bindSetup(form, options, start) {
     }
     if (input.name === 'experience') editedLevel = true;
     if (input.type === 'radio') refresh();
+    if (input === count) { count.value = clampCount(count.value); refresh(); }
   };
   form.onsubmit = async event=>{
     event.preventDefault();

@@ -22,3 +22,16 @@ test('a bad key stops immediately instead of trying every model', async t => {
   await assert.rejects(complete('hi', {provider:'gemini', key:'bad'}), /API key/);
   assert.equal(calls, 1);
 });
+
+test('when every Gemini model is busy it waits and retries the list once', async t => {
+  const {setRetryWait} = await import('../js/ai.js');
+  setRetryWait(1);
+  let calls = 0;
+  t.mock.method(globalThis, 'fetch', async () => {
+    calls++;
+    if (calls <= GEMINI_MODELS.length) return new Response('{"error":{"code":503}}', {status:503});
+    return new Response(JSON.stringify({candidates:[{content:{parts:[{text:'ok'}]}}]}), {status:200});
+  });
+  assert.equal(await complete('hi', {provider:'gemini', key:'k'}), 'ok');
+  assert.equal(calls, GEMINI_MODELS.length + 1);
+});

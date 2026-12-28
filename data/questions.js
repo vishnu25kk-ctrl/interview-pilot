@@ -597,7 +597,21 @@ function pick(pool, level, count) {
     .sort((a,b) => a.rank-b.rank).slice(0,count).map(entry=>entry.item);
 }
 
-export function selectQuestions({role, title, round, level, count}, profile = {}) {
+export function selectQuestions(config, profile = {}) {
+  const base = selectBase(config, profile);
+  if (base.length >= config.count) return base.slice(0, config.count);
+  // Long sessions: add the remaining unique questions, closest to the role first.
+  const {role, round, level, count} = config;
+  const seen = new Set(base.map(q => q.q));
+  const personal = personalQuestions(config.title === 'General interview' ? '' : config.title || packs[role]?.title, profile, level);
+  const groups = round === 'HR' ? [questions.filter(q => q.behavioural)]
+    : [questions.filter(q => q.role === role && !q.behavioural), personal, questions.filter(q => q.role === 'generic'),
+       ...(round === 'Technical' ? [] : [questions.filter(q => q.behavioural)])];
+  const extra = groups.flatMap(g => pick(g, level, g.length)).filter(q => !seen.has(q.q) && seen.add(q.q));
+  return [...base, ...extra].slice(0, count);
+}
+
+function selectBase({role, title, round, level, count}, profile = {}) {
   const hr = questions.filter(q => q.behavioural);
   if (round === 'HR') {
     const set = pick(hr,level,count);

@@ -115,10 +115,12 @@ async function start(config, questions, resume, job, failure) {
   if (failure) fallback(failure);
   else if (options.key) {
     page('loading','Preparing your interview',config.title,
-      '<div class="panel empty"><p role="status">Creating questions for your role and round…</p><button class="secondary" data-action="offline">Use built-in questions now</button></div>');
+      `<div class="panel empty"><p role="status" id="loading-status">Creating ${config.count} questions for your role and round…</p><button class="secondary" data-action="offline">Use built-in questions now</button></div>`);
     const request = requestOptions();
     try {
-      const tailored = await tailor(config, resume, job, request);
+      const status = document.querySelector('#loading-status');
+      const tailored = await tailor(config, resume, job, {...request,
+        onProgress:(done,total)=>{ if (status && total > 20) status.textContent = `Creating questions… ${done} of ${total}`; }});
       if (request.signal.aborted) return;
       session.questions = tailored;
     } catch (err) {

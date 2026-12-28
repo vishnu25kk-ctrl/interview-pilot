@@ -16,10 +16,15 @@ export async function complete(prompt, {json = false, provider, key, signal} = {
   if (gemini) {
     // Google retires model names for new keys; try current models in order and
     // move on when one is retired (404) or overloaded (503).
+    // If every model is busy, wait briefly and try the list once more.
     let lastErr;
-    for (const model of GEMINI_MODELS) {
-      try { return await request(geminiEndpoint(model)); }
-      catch (err) { lastErr = err; if (!err.retryNext) throw err; }
+    for (let round = 0; round < 2; round++) {
+      if (round) await new Promise(r => setTimeout(r, RETRY_WAIT_MS));
+      if (signal?.aborted) break;
+      for (const model of GEMINI_MODELS) {
+        try { return await request(geminiEndpoint(model)); }
+        catch (err) { lastErr = err; if (!err.retryNext) throw err; }
+      }
     }
     throw lastErr;
   }
@@ -58,6 +63,8 @@ export async function complete(prompt, {json = false, provider, key, signal} = {
   }
 }
 
+export let RETRY_WAIT_MS = 2500;
+export const setRetryWait = ms => { RETRY_WAIT_MS = ms; };
 export const GEMINI_MODELS = ['gemini-3.5-flash-lite', 'gemini-flash-latest', 'gemini-3.5-flash'];
 export const geminiEndpoint = model => `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
 
@@ -119,7 +126,29 @@ Data: ${JSON.stringify({resume,job})}`;
     skills:data.skills.slice(0,8), highlights:data.highlights.slice(0,5)};
 }
 
+export const BATCH = 20;
 export async function tailor(config, resume, job, options) {
+  const all = [], seen = new Set();
+  let failures = 0;
+  while (all.length < config.count) {
+    const size = Math.min(BATCH, config.count - all.length);
+    let batch;
+    try {
+      batch = await tailorBatch({...config, count:size}, resume, job, options, all.map(q => q.q));
+    } catch (err) {
+      if (options?.signal?.aborted || ++failures > 2 || !all.length) throw err;
+      continue;
+    }
+    const fresh = batch.filter(q => !seen.has(q.q.toLowerCase()) && seen.add(q.q.toLowerCase()));
+    if (!fresh.length && ++failures > 2) break;
+    all.push(...fresh);
+    options?.onProgress?.(Math.min(all.length, config.count), config.count);
+  }
+  if (!all.length) invalid();
+  return all.slice(0, config.count);
+}
+
+async function tailorBatch(config, resume, job, options, asked) {
   const instruction = {
     Technical:'Focus on role-specific skills, practical decisions and realistic situations.',
     HR:'Ask only behavioural/HR questions, including teamwork and situational examples.',
@@ -132,7 +161,8 @@ ${instruction} Prioritise the confirmed role. Connect questions to the candidate
 and to the job requirements where available. Never assume experience or invent facts about the candidate.
 For behavioural questions set behavioural to true and use a STAR outline as the reference.
 Return JSON {"questions":[${schema}]} with 3-5 assessable key points per question.
-Data: ${JSON.stringify({confirmedRole:config.title, resume, job})}`;
+${asked.length ? 'Do not repeat or rephrase any question in alreadyAsked; cover new topics, skills and situations.' : ''}
+Data: ${JSON.stringify({confirmedRole:config.title, resume, job, ...(asked.length && {alreadyAsked:asked.slice(-120)})})}`;
   return validateQuestions(await complete(prompt, {...options, json:true}), config.count, config);
 }
 
