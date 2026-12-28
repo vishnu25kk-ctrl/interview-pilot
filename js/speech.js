@@ -1,0 +1,104 @@
+const Recognition = globalThis.SpeechRecognition || globalThis.webkitSpeechRecognition;
+export const canListen = Boolean(Recognition);
+export const canSpeak = Boolean(globalThis.speechSynthesis && globalThis.SpeechSynthesisUtterance);
+
+export function speak(text, onDone) {
+  let ended = false;
+  function finish(notice = '') {
+    if (ended) return;
+    ended = true;
+    clearTimeout(watchdog);
+    onDone(notice);
+  }
+  function stop(notice) {
+    if (ended) return;
+    finish(notice);
+    speechSynthesis.cancel();
+  }
+  // Some browsers suppress synthesis without dispatching an error.
+  const watchdog = setTimeout(() => stop('Read aloud is unavailable. The timer has started.'), 4500);
+  try {
+    const utterance = new SpeechSynthesisUtterance(text);
+    utterance.lang = 'en-US';
+    utterance.onstart = () => clearTimeout(watchdog);
+    utterance.onend = () => finish();
+    utterance.onerror = () => finish('Read aloud stopped. You can still answer.');
+    speechSynthesis.speak(utterance);
+  } catch { finish('Read aloud is unavailable.'); }
+  return () => stop();
+}
+
+const errors = {
+  'not-allowed':'Microphone permission was blocked.',
+  'service-not-allowed':'Speech recognition permission was blocked.',
+  'audio-capture':'No microphone was detected.',
+  network:'The browser could not reach its speech service.',
+  'no-speech':'No speech was detected.'
+};
+
+// Each recognition run owns its transcript and timers. A late result after stop()
+// is allowed to replace its interim words until the browser sends "end".
+export function listen({onText, onEnd, handsFree = () => false, now = () => performance.now(),
+  recognition = new Recognition()}) {
+  let text = '', first, last, started, quiet, flush, auto = false, done = false, stopping = false;
+  let resolve, disconnected = false;
+  const ended = new Promise(r => { resolve = r; });
+  function finish(notice = '') {
+    if (done) return;
+    done = true;
+    clearTimeout(quiet);
+    clearTimeout(flush);
+    const seconds = text ? Math.max(.1, ((last ?? now()) - (first ?? started)) / 1000) : 0;
+    const result = {text, seconds, auto, notice};
+    resolve(result);
+    onEnd(result);
+  }
+  function stop() {
+    if (disconnected) finish();
+    if (!done && !stopping) {
+      stopping = true;
+      clearTimeout(quiet);
+      flush = setTimeout(() => finish(), 1200);
+      try { recognition.stop(); } catch { finish(); }
+    }
+    return ended;
+  }
+  function armSilence() {
+    clearTimeout(quiet);
+    quiet = null;
+    if (disconnected && !handsFree()) finish();
+    if (!text || stopping || done || !handsFree()) return;
+    quiet = setTimeout(() => {
+      if (!handsFree()) return;
+      auto = true;
+      stop();
+    }, 4000);
+  }
+  recognition.lang = 'en-US';
+  recognition.continuous = true;
+  recognition.interimResults = true;
+  recognition.onstart = () => { started = now(); };
+  recognition.onspeechstart = () => { first ??= now(); clearTimeout(quiet); quiet = null; };
+  recognition.onspeechend = () => { if (!stopping) last = now(); armSilence(); };
+  recognition.onresult = event => {
+    if (done) return;
+    text = Array.from(event.results, result => result[0].transcript.trim()).filter(Boolean).join(' ');
+    if (!stopping || last === undefined) last = now();
+    onText(text);
+    armSilence();
+  };
+  recognition.onerror = event => {
+    const message = errors[event.error] ?? 'The microphone stopped.';
+    finish(stopping ? '' : message + ' You can type your answer instead.');
+  };
+  recognition.onend = () => {
+    disconnected = true;
+    // Some browsers end a continuous run during the silence countdown.
+    if (stopping || !text || !handsFree()) finish();
+    else if (!quiet) armSilence();
+  };
+  started = now();
+  try { recognition.start(); }
+  catch { queueMicrotask(() => finish('The microphone could not start. You can type your answer.')); }
+  return {stop, armSilence};
+}

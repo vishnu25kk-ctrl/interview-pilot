@@ -1,0 +1,102 @@
+import {dimensions, round1, wpm} from './scoring.js';
+import {radar} from './charts.js';
+import {escapeHTML as esc, time, icon, dateLabel} from './ui.js';
+import {weakThreshold} from './storage.js';
+
+function coaching(results, scores, stats) {
+  const fixes = [];
+  const gaps = results.flatMap((r,i) => r.missed.map(point => ({point, i, score:r.score}))).sort((a,b)=>a.score-b.score);
+  if (results.some(r=>r.skipped)) fixes.push('Revisit skipped questions. Start with a definition or a concrete situation.');
+  if (gaps.length) fixes.push(`For question ${gaps[0].i + 1}, explain “${gaps[0].point}” and give an example.`);
+  if (stats.words && stats.fillers / stats.words > .04) fixes.push('Replace filler words with a short pause before each new point.');
+  if (stats.wpm > 170) fixes.push('Slow down and pause between your reasoning and your conclusion.');
+  if (stats.wpm && stats.wpm < 95) fixes.push('Rehearse a concise opening to keep your speaking pace steady.');
+  if (results.some(r=>r.delivery.seconds >= r.delivery.limit)) fixes.push('Leave ten seconds at the end for a clear takeaway.');
+  const tips = {
+    Accuracy:'Check each technical term or claim against the reference before rehearsing.',
+    Depth:'Include one concrete example and explain why your approach worked.',
+    Structure:results.some(r=>r.question.behavioural) ? 'Use STAR. Name the situation, task, your action and the result.' : 'Lead with the answer, walk through the steps and finish with the outcome.',
+    Communication:'Use short sentences and define specialist terms for the interviewer.'
+  };
+  return fixes.concat([...dimensions].sort((a,b)=>scores[a]-scores[b]).map(k=>tips[k])).slice(0,3);
+}
+
+export function summarise(results) {
+  const average = pick => round1(results.reduce((sum,r)=>sum+pick(r),0)/results.length);
+  const sum = k => results.reduce((n,r)=>n+r.delivery[k],0);
+  const scores = Object.fromEntries(dimensions.map(k=>[k, average(r=>r.scores[k])]));
+  const stats = {words:sum('words'), fillers:sum('fillers'), seconds:sum('seconds'), limit:sum('limit'),
+    wpm:sum('speechSeconds') && sum('spokenWords') ? wpm(sum('spokenWords'),sum('speechSeconds')) : null};
+  const strongest = results.filter(r=>!r.skipped && r.answer.trim()).sort((a,b)=>b.score-a.score)[0];
+  return {score:average(r=>r.score), scores, strongest, ...stats, fixes:coaching(results,scores,stats)};
+}
+
+function stats(d) {
+  return `<dl class="stats">${[['Words',d.words],['Filler words',d.fillers],['WPM',d.wpm ?? '—'],
+    ['Time used',time(d.seconds)+' / '+time(d.limit)]].map(([k,v])=>`<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>`;
+}
+function dimensionsList(scores) {
+  return `<dl class="stats dimensions">${dimensions.map(k=>`<div><dt>${k}</dt><dd>${scores[k]}<small> / 10</small></dd></div>`).join('')}</dl>`;
+}
+export function review(r) {
+  return `${dimensionsList(r.scores)}${stats(r.delivery)}
+    <div class="points">${['covered','missed'].map(k=>`<div><h3>${k === 'covered' ? 'Covered' : 'Missed'}</h3>
+      ${r[k].length ? '<ul>'+r[k].map(p=>'<li>'+esc(p)+'</li>').join('')+'</ul>' : '<p>None</p>'}</div>`).join('')}</div>
+    <h3>Say it better</h3>
+    <p class="example">${esc(r.better)}</p>
+    <p class="muted small">${r.mode === 'AI' && !r.referenceOnly ? 'AI rewrite · Check the facts before practising.' : 'Reference answer · Adapt it to your own experience.'}</p>
+    ${r.answer ? `<details><summary>Your answer ${icon('down')}</summary><p class="verbatim">${esc(r.answer)}</p></details>` : ''}`;
+}
+
+export function report(session) {
+  const {results} = session;
+  const s = summarise(results);
+  const weak = results.filter(r=>r.score<weakThreshold);
+  return `<div class="report panel">
+    <div class="report-top"><div><h2>Overall score</h2><div class="big-score">${s.score}<small> / 10</small></div>
+      <p class="muted">${results.length} questions · ${results.filter(r=>r.skipped).length} skipped</p>
+      ${dimensionsList(s.scores)}</div>${radar(s.scores)}</div>
+    <section><h2>Delivery</h2>${stats(s)}
+    ${s.wpm === null ? '<p class="muted small">Speaking pace is available for voice answers.</p>' : ''}</section>
+    <section class="insights"><div><h2>Top 3 things to fix</h2><ol>${s.fixes.map(f=>'<li>'+esc(f)+'</li>').join('')}</ol></div>
+    <div><h2>Strongest answer</h2>${s.strongest ? `<p><b>${esc(s.strongest.question.q)}</b></p><p class="verbatim">${esc(s.strongest.answer)}</p>` : '<p>No answers submitted.</p>'}</div></section>
+    <section><h2>Question breakdown</h2><p class="muted">Expand a question to review its feedback.</p>
+    <table><thead><tr><th scope="col">Question</th><th scope="col">Time</th><th scope="col">Score</th></tr></thead>
+    <tbody>${results.map((r,i)=>`<tr><th scope="row"><button data-toggle="${i}" aria-expanded="false" aria-controls="detail-${i}">
+      ${icon('down')}${i+1}. ${esc(r.question.q)}</button></th><td>${time(r.delivery.seconds)}</td>
+      <td><b>${r.score}/10</b><small>${r.skipped ? 'Skipped' : r.mode}</small></td></tr>
+      <tr class="detail" id="detail-${i}" hidden><td colspan="3">
+        ${r.answer ? `<div class="print-answer"><h3>Your answer</h3><p class="verbatim">${esc(r.answer)}</p></div>` : ''}
+        ${review(r)}</td></tr>`).join('')}</tbody></table></section>
+    <div class="actions no-print"><button class="secondary" data-action="download">${icon('download')}Download report</button>
+    <button class="secondary" data-action="print">${icon('print')}Print / Save PDF</button>
+    <button class="primary" data-action="${weak.length ? 'weak' : 'home'}">${weak.length ? 'Practice weak questions again' : 'New interview'} ${icon('arrow')}</button></div>
+    </div>`;
+}
+
+function deliveryText(d) {
+  return `${d.words} words · ${d.fillers} fillers · ${d.wpm === null ? 'No voice data' : d.wpm+' WPM'} · ${time(d.seconds)} of ${time(d.limit)}`;
+}
+const scoreText = scores => dimensions.map(k=>k+' '+scores[k]+'/10').join(' · ');
+const quote = text => String(text).replace(/[<>]/g, ch=> ch === '<' ? '&lt;' : '&gt;').replace(/^/gm,'> ');
+
+export function markdown(session) {
+  const s = summarise(session.results);
+  return ['# InterviewPilot report', [session.role,session.round,dateLabel(session.date)].filter(Boolean).join(' · '),
+    '## Overall score — '+s.score+'/10', scoreText(s.scores), deliveryText(s),
+    '## Top 3 things to fix', s.fixes.map((f,i)=> (i+1)+'. '+f).join('\n'),
+    '## Strongest answer', s.strongest ? quote(s.strongest.question.q+'\n'+s.strongest.answer) : 'No answers submitted.',
+    ...session.results.flatMap((r,i)=>['## Question '+(i+1)+' — '+r.score+'/10 · '+(r.skipped?'Skipped':r.mode),
+      quote(r.question.q),scoreText(r.scores),deliveryText(r.delivery),'### Your answer',quote(r.answer||'Skipped'),
+      '**Covered** — '+(r.covered.join(', ')||'None'),'**Missed** — '+(r.missed.join(', ')||'None'),
+      '### Say it better',quote(r.better)])].join('\n\n')+'\n';
+}
+
+export function download(session) {
+  const url = URL.createObjectURL(new Blob([markdown(session)], {type:'text/markdown;charset=utf-8'}));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = 'InterviewPilot-'+new Date(session.date).toISOString().slice(0,10)+'.md';
+  link.click();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+}

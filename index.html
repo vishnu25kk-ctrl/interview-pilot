@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#041731">
+  <meta name="description" content="Practise data interviews by voice or text, get feedback on each answer and revisit weak questions.">
+  <title>InterviewPilot · Practice</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M1 11 23 1l-6 22-6-7 9-12-12 10z' fill='%2324c4a3'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="./css/app.css">
+  <script type="module" src="./js/app.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to main content</a>
+  <header><nav class="wrap" aria-label="Main"></nav></header>
+  <div id="live" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
+  <main id="main" tabindex="-1">
+    <noscript>Please enable JavaScript to practise an interview.</noscript>
+  </main>
+  <dialog id="settings" aria-labelledby="settings-title">
+    <form id="prefs">
+      <div class="row"><h2 id="settings-title">Settings</h2><button type="button" aria-label="Close settings" data-action="close" class="close">×</button></div>
+      <label for="provider">AI provider</label>
+      <select name="provider" id="provider">
+        <option value="gemini">Google Gemini · gemini-2.5-flash</option>
+        <option value="openai">OpenAI · gpt-4.1-mini</option>
+      </select>
+      <label for="key">API key <span class="muted small">Optional</span></label>
+      <input type="password" name="key" id="key" placeholder="Leave blank for offline scoring" autocomplete="off" spellcheck="false" aria-describedby="privacy">
+      <div class="row small">
+        <a id="key-link" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">Get a Gemini key ↗</a>
+        <button type="button" data-action="remove-key" class="link">Clear key</button>
+      </div>
+      <p class="small muted" id="privacy">Your key is stored in this browser only. With a key, answers and optional resume and job text go directly to the selected provider. Use a trusted device and remove personal details.</p>
+      <div class="options">
+        <label><input type="checkbox" name="read"> Read questions aloud</label>
+        <label><input type="checkbox" name="handsFree"> Submit after 4 seconds of silence</label>
+        <label><input type="checkbox" name="followUp"> Offer one AI follow-up for a shallow answer</label>
+      </div>
+      <p id="settings-error" role="alert"></p>
+      <button type="submit" class="primary">Save settings</button>
+    </form>
+  </dialog>
+  <dialog id="confirm" aria-labelledby="confirm-title">
+    <form method="dialog">
+      <h2 id="confirm-title"></h2><p id="confirm-body"></p>
+      <div class="actions"><button class="secondary" value="cancel" autofocus>Cancel</button><button class="primary" value="confirm" id="confirm-yes"></button></div>
+    </form>
+  </dialog>
+</body>
+</html>

@@ -1,0 +1,17 @@
+# Local logs, editor files and secrets
+*.log
+codex-last.md
+.env
+.env.*
+*.local
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+node_modules/
+coverage/
+playwright-report/
+test-results/
+
+codex-build*.log
+codex-last*.md
