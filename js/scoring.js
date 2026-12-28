@@ -11,6 +11,7 @@ export function delivery(text, seconds, limit, speechSeconds = 0, spokenWords = 
 
 // Only the curated bank contains regular expressions. Provider text is always literal.
 export function labels(question) {
+  if (question.pointLabels?.length === question.keyPoints.length) return question.pointLabels;
   return question.keyPoints.map(p => question.generated ? p : p.split('|')[0].replaceAll('?', '').replaceAll('.', '-'));
 }
 

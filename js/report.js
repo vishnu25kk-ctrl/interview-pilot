@@ -42,8 +42,8 @@ export const correctAnswer = r => r.ideal || r.question.modelAnswer;
 const rewritten = r => r.mode === 'AI' && !r.referenceOnly && r.better && r.better !== correctAnswer(r);
 export function verdict(r) {
   if (r.skipped) return 'You skipped this question. Here is how to answer it.';
-  if (r.scores.Accuracy < 4) return 'Your answer did not cover what the question asks. Study the correct answer below.';
-  if (r.score < 7) return 'Partly right. Compare your answer with the correct answer below.';
+  if (!r.covered.length || r.scores.Accuracy < 2) return 'Your answer did not cover what the question asks. Study the correct answer below.';
+  if (r.score < 7) return `Partly right. You covered ${r.covered.length} of ${r.covered.length + r.missed.length} key points. Add what you missed: ${r.missed.join(', ').toLowerCase() || 'more detail'}.`;
   return 'Good answer. Compare it with the model answer to make it even stronger.';
 }
 function answerHelp(r) {

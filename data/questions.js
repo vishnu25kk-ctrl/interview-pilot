@@ -494,6 +494,35 @@ add('project','Recovery',3,105,'A project is behind schedule and confidence is s
   ['root cause|blockers|diagnose','capacity|estimate|scope','milestones|checkpoints|progress'],
   'I would diagnose blockers with the team, estimate remaining scope against actual capacity and agree on short milestones with visible progress checks.');
 
+// Plain-English names for the key points of resume questions, shown as Covered / Missed.
+const FRIENDLY = {goal:'The goal or need', responsibility:'Your own responsibility', action:'A specific action you took',
+  result:'The result and how you checked it', task:'A real task where you used it', choice:'Why you chose this approach',
+  requirement:'A key need of the role', example:'A matching example', evidence:'Evidence of results', constraint:'The main constraint',
+  options:'The options you compared', decision:'Your decision and reason', outcome:'The outcome', practice:'How you learned and practised',
+  feedback:'Feedback on your progress', limits:'When you would ask for help', learn:'Learning how the team works',
+  priorities:'Agreeing priorities', measure:'How you measure success', baseline:'The starting point', alternative:'An alternative approach',
+  compare:'A comparison of trade-offs', gap:'A specific gap', plan:'A practice plan', lesson:'The lesson you learned',
+  change:'What you would change', standard:'What excellent work looks like'};
+
+// Concrete example answers for common skills, used for "How have you used {skill}…".
+const SKILL_SAMPLES = {
+  'SQL':'In my last project I used SQL to build the data for a monthly sales report. I wrote queries that joined the orders, customers and products tables, removed duplicate rows and grouped revenue by region and month. I chose SQL because the data was already in a relational database and a set-based query was much faster than exporting to Excel. I created a view so the report could reuse the logic, and I checked the totals against the finance system before release. The result was a report that refreshed automatically instead of taking [hours] of manual work each month.',
+  'Python':'I used Python to automate a weekly data clean-up. I wrote a script with pandas that read several CSV files, fixed date formats, removed duplicates and merged them into one table. I chose Python because the steps were repetitive and a script made them repeatable and easy to review. I tested it by comparing the output row counts and totals with the manual version. It cut the task from [hours] to a few minutes and removed copy-paste errors.',
+  'Power BI':'I used Power BI to build a sales dashboard for regional managers. I connected to the database, cleaned the data in Power Query and built a star schema with a date table, a sales fact table and product and customer dimensions. I wrote DAX measures for revenue, margin and year-over-year growth. I chose Power BI because the business already used Microsoft 365 and needed scheduled refresh. I validated the measures against finance figures, and managers used the dashboard instead of [manual Excel reports].',
+  'DAX':'I used DAX to create the key measures in a Power BI sales model. For example, I wrote a measure with CALCULATE and a date filter to show year-to-date revenue, and another with DIVIDE to calculate margin percentage safely. I used measures instead of calculated columns because they respond to the report filters and keep the model small. I tested each measure against known totals for a few months before publishing.',
+  'Power Query':'I used Power Query to clean and combine monthly files before loading them into Power BI. I appended the files from a folder, removed blank rows, fixed data types and split combined columns. I chose Power Query because the steps are recorded and repeat automatically on every refresh. I checked the row counts against the source files, and the monthly preparation became a one-click refresh.',
+  'Excel':'I used Excel to analyse monthly expenses for my team. I cleaned the data, used XLOOKUP to bring in cost-centre names and built a pivot table to compare spending by category and month. I chose Excel because the data was small and everyone in the team could open and check it. I verified the totals against the accounting report, and the analysis helped us find [an overspend area].',
+  'Snowflake':'I used Snowflake to load and transform data for reporting. Raw files were loaded into staging tables, and I wrote SQL transformations that cleaned the data and built gold-layer views for the reports. I chose views so the reports always showed the latest data without copying tables. I checked row counts and totals between the layers, and the reports refreshed reliably every day.',
+  'Tableau':'I used Tableau to build a dashboard that tracked customer orders. I connected to the database, created calculated fields for order value and delivery time and added filters for region and month. I chose Tableau because the users needed interactive charts they could explore themselves. I checked the figures against the source data, and the team used the dashboard in their weekly review.',
+  'JavaScript':'I used JavaScript to build an interactive form for a web application. I validated the inputs in the browser, showed clear error messages and sent the data to the API with fetch. I chose plain JavaScript because the feature was small and did not need a framework. I tested it in different browsers and with invalid inputs, and it reduced incorrect submissions.',
+  'React':'I used React to build the dashboard pages of a web app. I split the page into reusable components, managed the state with hooks and loaded data from the API. I chose React because the team already used it and components made the UI easy to maintain. I wrote unit tests for the main components and checked the pages with real data before release.',
+  'Java':'I used Java to build a REST service that processed customer orders. I created the API endpoints, validated the requests and saved the data with a database layer. I chose Java because the rest of the platform used it and it had strong libraries for this work. I wrote unit tests for the business rules, and the service handled the daily order volume without errors.',
+  'Data analysis':'I analysed customer data to understand why sales fell in one region. I cleaned the data, compared sales by month, product and customer type and looked for changes in each. I chose a simple breakdown first because it quickly showed where the drop came from. I checked my findings with the sales team, and the analysis showed [the cause], which helped them plan the next quarter.',
+  'Customer service':'I used my customer service skills when a customer called about a delayed order. I listened, apologised and checked the order status while they were on the call. I chose to give a clear timeline instead of a vague promise because it rebuilds trust. I followed up when the order shipped, and the customer thanked us and stayed with the company.',
+  'Salesforce':'I used Salesforce to manage my sales pipeline. I logged every call and meeting, kept opportunity stages up to date and used reports to see which deals needed follow-up. I chose to update it daily because accurate data helped my manager forecast. As a result I followed up on time and improved my conversion rate.'
+};
+const skillSample = skill => SKILL_SAMPLES[Object.keys(SKILL_SAMPLES).find(k => k.toLowerCase() === String(skill).toLowerCase())];
+
 const templates = [
   ['Walk me through this part of your resume: “{highlight}”. What did you personally contribute?',
     ['goal|objective|needed','responsibility|owned|my role','action|steps|I took','result|outcome|impact'],
@@ -556,7 +585,8 @@ function personalQuestions(title, profile, level) {
     if (!values[field]) return [];
     return [{id:'template-'+i, role:'generic', category:field === 'role' ? 'Role fit' : 'Resume',
       q:prompt.replace('{'+field+'}',()=>values[field]), keyPoints, tip, timeSec:90,
-      modelAnswer:sample.replace(/\{(\w+)\}/g,(_,k)=>k === 'action' ? '[the action you took]' : values[k] || 'it'),
+      pointLabels:keyPoints.map(p => FRIENDLY[p.split('|')[0]] ?? p.split('|')[0]),
+      modelAnswer:(field === 'skill' && i === 1 && skillSample(values.skill)) || sample.replace(/\{(\w+)\}/g,(_,k)=>k === 'action' ? '[the action you took]' : values[k] || 'it'),
       difficulty:level, behavioural:false, personal:true}];
   });
 }
