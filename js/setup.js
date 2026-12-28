@@ -198,7 +198,7 @@ export function bindSetup(form, options, start) {
       profile.gaps = missing;
       block.innerHTML = `<h3>Job match · ${percent}%</h3>
         <p><b>Matched skills</b> ${esc(matched.join(' · ') || 'None detected')}</p>
-        <p><b>Missing skills</b> ${esc(missing.join(' · ') || 'None detected')}</p>`;
+        <p><b>Missing skills</b> ${missing.length ? missing.map(m=>`<button type="button" class="chip learn-chip" data-learn="${esc(m)}" title="Free courses for ${esc(m)}">${esc(m)} · Learn</button>`).join(' ') : 'None detected'}</p>`;
     }
     if (!editedTitle) title.value = packs[role.value]?.label || (role.value === 'auto' ? profile.targetRole : '');
     if (!editedLevel) experience.value = levels[profile.level-1] || initialLevel;

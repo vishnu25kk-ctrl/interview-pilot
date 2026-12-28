@@ -32,6 +32,7 @@ Most people walk into interviews without ever hearing a real question out loud. 
 - **Prep kit:** a "Tell me about yourself" pitch built from your resume, five smart questions to ask the interviewer for your field, and a printable study sheet of every question with its correct answer.
 - **Answer in your language:** speak in English (India, US or UK), Hindi, Tamil, Telugu, Kannada, Malayalam, Marathi or Bengali. With a Gemini key the answer is judged on meaning and feedback comes back in simple English.
 - **Any number of questions:** type 1 to 200. With a key, large sets are generated in batches with no repeats.
+- **Learn for free:** a Learn page finds free, ad-free courses (Microsoft Learn, Kaggle, Khan Academy, freeCodeCamp, NPTEL, SWAYAM and more) and full YouTube video courses in English, Tamil, Hindi, Telugu, Kannada, Malayalam, Marathi or Bengali for any skill. Missing job skills and weak answers link straight to it.
 - **Practice streak:** "🔥 3-day practice streak · 12 sessions · best score 7.4" keeps you coming back.
 
 ## Run locally

@@ -5,6 +5,7 @@ import {loadSettings, saveSettings, loadProgress, saveSession, clearProgress, we
 import {setup, progress, bindSetup} from './setup.js';
 import {review, report, download} from './report.js';
 import {escapeHTML as esc, icon, time} from './ui.js';
+import {learnFor, suggestions, videoLanguages, videoLanguageFor} from './learn.js';
 
 const $ = selector => document.querySelector(selector);
 const main = $('#main');
@@ -21,8 +22,9 @@ function header() {
   const ai = options.key && !session?.offline;
   $('nav').innerHTML = `<button class="brand" data-action="home">${icon('plane')}InterviewPilot</button>
     ${busy() ? '' : `<div class="tabs">
-    <button data-action="home" ${view !== 'history'?'aria-current="page"':''}>Practice</button>
-    <button data-action="history" ${view === 'history'?'aria-current="page"':''}>${icon('history')}History</button></div>`}
+    <button data-action="home" ${!['history','learn'].includes(view)?'aria-current="page"':''}>Practice</button>
+    <button data-action="history" ${view === 'history'?'aria-current="page"':''}>${icon('history')}History</button>
+    <button data-action="learn" ${view === 'learn'?'aria-current="page"':''}>Learn</button></div>`}
     <span class="mode ${ai?'ai':''}"><span class="dot"></span>${ai?'AI':'Offline'} scoring</span>
     ${busy() ? '<button data-action="exit" class="settings-link">Exit interview</button>' :
       '<button class="settings-link" data-action="settings" aria-label="Settings">'+icon('gear')+'<span>Settings</span></button>'}`;
@@ -52,6 +54,46 @@ function home() {
 function historyPage() {
   session = null;
   page('history', 'Interview history', 'Track your scores and revisit questions that need practice.', progress());
+}
+// Skills seen on the setup screen (job gaps, resume skills) feed the Learn suggestions.
+let learnHints = {gaps:[], skills:[]};
+function learnPage(skill = '', language) {
+  if (busy() && view !== 'feedback') return;
+  const weak = [...new Set(loadProgress().queue.map(item=>item.question?.category).filter(Boolean))];
+  const chips = suggestions({...learnHints, weak});
+  language ??= videoLanguageFor(options.language);
+  page('learn', 'Learn for free', 'Free courses and full video lessons for the skills your interview needs.',
+    `<section class="panel learn">
+      <form id="learn-form" class="learn-form" autocomplete="off">
+        <div><label for="learn-skill">Skill or topic to learn</label>
+        <input id="learn-skill" name="skill" maxlength="80" placeholder="e.g. SQL, Tableau, patient care, negotiation" value="${esc(skill)}" required></div>
+        <div><label for="learn-lang">Video language</label>
+        <select id="learn-lang" name="language">${videoLanguages.map(l=>`<option ${l===language?'selected':''}>${esc(l)}</option>`).join('')}</select></div>
+        <button class="primary">Find free courses</button>
+      </form>
+      ${chips.length ? `<div class="learn-chips"><span class="muted small">Suggested for you:</span>
+        ${chips.map(c=>`<button type="button" class="chip" data-learn="${esc(c)}">${esc(c)}</button>`).join('')}</div>` : ''}
+      <div id="learn-results" aria-live="polite"></div>
+    </section>`);
+  const form = $('#learn-form');
+  const show = () => {
+    const plan = learnFor(form.skill.value, form.language.value);
+    $('#learn-results').innerHTML = plan ? learnResults(plan) : '';
+  };
+  form.onsubmit = event => { event.preventDefault(); show(); };
+  form.language.onchange = () => { if (form.skill.value.trim()) show(); };
+  if (skill) show();
+}
+function learnResults(plan) {
+  const link = c => `<li><a href="${esc(c.url)}" target="_blank" rel="noopener noreferrer">${esc(c.title)}</a> <span class="muted small">· ${esc(c.provider)}</span></li>`;
+  return `<h2>Learn ${esc(plan.skill)}</h2>
+    ${plan.courses.length ? `<h3>Free courses, no ads</h3><ul class="learn-list">${plan.courses.map(link).join('')}</ul>` : ''}
+    <h3>${plan.courses.length ? 'More free places to learn' : 'Free courses, no ads'}</h3>
+    <ul class="learn-list">${plan.general.map(link).join('')}</ul>
+    <h3>Full video courses on YouTube</h3>
+    <ul class="learn-list"><li><a href="${esc(plan.youtube.url)}" target="_blank" rel="noopener noreferrer">▶ ${esc(plan.youtube.label)}</a></li>
+    ${plan.youtubeEnglish ? `<li><a href="${esc(plan.youtubeEnglish.url)}" target="_blank" rel="noopener noreferrer">▶ ${esc(plan.youtubeEnglish.label)}</a></li>` : ''}</ul>
+    <p class="muted small">The courses above are free and ad-free. YouTube videos are free but YouTube may show ads; InterviewPilot does not control them. Links open in a new tab.</p>`;
 }
 function providerChange() {
   const gemini = prefs.provider.value === 'gemini';
@@ -344,7 +386,7 @@ function exitSession() {
 
 const actions = {
   home: () => busy() ? actions.exit() : home(),
-  history: historyPage, settings:openSettings, close:()=>settings.close(),
+  history: historyPage, learn:()=>learnPage(), settings:openSettings, close:()=>settings.close(),
   'remove-key':()=>{prefs.key.value='';prefs.key.focus();},
   mic:toggleMic, skip:()=>submit(true), submit:()=>submit(),
   again:ask, next:()=>advance(), follow:()=>advance(true),
@@ -373,6 +415,12 @@ document.addEventListener('click', event => {
   const button = event.target.closest('button');
   if (!button || button.disabled) return;
   if (button.dataset.action) actions[button.dataset.action]();
+  if (button.dataset.learn !== undefined && !busy()) {
+    if (view === 'practice') learnHints = {
+      gaps:[...document.querySelectorAll('#job-match [data-learn]')].map(b=>b.dataset.learn),
+      skills:(document.querySelector('#summary')?.textContent.match(/Top skills\s*(.*)/)?.[1] ?? '').split('·').map(s=>s.trim())};
+    learnPage(button.dataset.learn, $('#learn-lang')?.value);
+  }
   if (button.dataset.toggle !== undefined) {
     const row = document.getElementById(button.getAttribute('aria-controls'));
     row.hidden = !row.hidden;
