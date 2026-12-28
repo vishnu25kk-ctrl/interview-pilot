@@ -32,7 +32,7 @@ Most people walk into interviews without ever hearing a real question out loud. 
 - **Prep kit:** a "Tell me about yourself" pitch built from your resume, five smart questions to ask the interviewer for your field, and a printable study sheet of every question with its correct answer.
 - **Answer in your language:** speak in English (India, US or UK), Hindi, Tamil, Telugu, Kannada, Malayalam, Marathi or Bengali. With a Gemini key the answer is judged on meaning and feedback comes back in simple English.
 - **Any number of questions:** type 1 to 200. With a key, large sets are generated in batches with no repeats.
-- **Learn for free:** a Learn page finds free, ad-free courses (Microsoft Learn, Kaggle, Khan Academy, freeCodeCamp, NPTEL, SWAYAM and more) and full YouTube video courses in English, Tamil, Hindi, Telugu, Kannada, Malayalam, Marathi or Bengali for any skill. Missing job skills and weak answers link straight to it.
+- **Learn for free:** a Learn page gives 30+ free links for any skill: ad-free courses from 40+ trusted sites (Microsoft Learn, Kaggle, Khan Academy, freeCodeCamp, MIT OpenCourseWare, Harvard CS50, NPTEL, SWAYAM, Cisco, Google, AWS and more), YouTube full courses, playlists, interview questions and projects in 29 listed languages or any language you type, official university and vendor YouTube channels, and free-to-audit courses on Coursera, edX and Class Central. Missing job skills and weak answers link straight to it.
 - **Practice streak:** "🔥 3-day practice streak · 12 sessions · best score 7.4" keeps you coming back.
 
 ## Run locally
@@ -146,7 +146,7 @@ InterviewPilot was built in a day with OpenAI Codex (`codex exec`) doing the imp
 
 4. **Change request: stand out from paid tools.** Comparing InterviewPilot with commercial interview coaches showed what candidates still pay for or cannot get at all. [CHANGE-2-UNIQUE.md](CHANGE-2-UNIQUE.md) asked Codex for six features: try again with score change, answer playback, resume-to-job match, a prep kit, Indian-language answers and a practice streak. Codex wrote them test-first. Review then found that its job matcher counted ordinary words such as "Summary" and "Highly" as skills, split "Machine Learning" and listed "BI" next to "Power BI". These were fixed with regression tests.
 
-The result: 68 passing tests, a live site, and an app that a nurse, a teacher or a Power BI developer can each use in under a minute, in their own language.
+The result: 75 passing tests, a live site, and an app that a nurse, a teacher or a Power BI developer can each use in under a minute, in their own language.
 
 ## Roadmap
 

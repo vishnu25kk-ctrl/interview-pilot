@@ -67,8 +67,9 @@ function learnPage(skill = '', language) {
       <form id="learn-form" class="learn-form" autocomplete="off">
         <div><label for="learn-skill">Skill or topic to learn</label>
         <input id="learn-skill" name="skill" maxlength="80" placeholder="e.g. SQL, Tableau, patient care, negotiation" value="${esc(skill)}" required></div>
-        <div><label for="learn-lang">Video language</label>
-        <select id="learn-lang" name="language">${videoLanguages.map(l=>`<option ${l===language?'selected':''}>${esc(l)}</option>`).join('')}</select></div>
+        <div><label for="learn-lang">Video language (pick or type any)</label>
+        <input id="learn-lang" name="language" list="learn-langs" maxlength="30" value="${esc(language)}" placeholder="e.g. Tamil">
+        <datalist id="learn-langs">${videoLanguages.map(l=>`<option value="${esc(l)}"></option>`).join('')}</datalist></div>
         <button class="primary">Find free courses</button>
       </form>
       ${chips.length ? `<div class="learn-chips"><span class="muted small">Suggested for you:</span>
@@ -82,18 +83,27 @@ function learnPage(skill = '', language) {
   };
   form.onsubmit = event => { event.preventDefault(); show(); };
   form.language.onchange = () => { if (form.skill.value.trim()) show(); };
+  form.language.onfocus = () => form.language.select();
   if (skill) show();
 }
 function learnResults(plan) {
-  const link = c => `<li><a href="${esc(c.url)}" target="_blank" rel="noopener noreferrer">${esc(c.title)}</a> <span class="muted small">· ${esc(c.provider)}</span></li>`;
+  const open = (url, text) => `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${text}</a>`;
+  const link = c => `<li>${open(c.url, esc(c.title))} <span class="muted small">· ${esc(c.provider)}</span></li>`;
+  const video = v => `<li>${open(v.url, '▶ ' + esc(v.label))}</li>`;
+  const count = plan.courses.length + plan.general.length + plan.more.length + plan.videos.length + plan.channels.length;
   return `<h2>Learn ${esc(plan.skill)}</h2>
-    ${plan.courses.length ? `<h3>Free courses, no ads</h3><ul class="learn-list">${plan.courses.map(link).join('')}</ul>` : ''}
-    <h3>${plan.courses.length ? 'More free places to learn' : 'Free courses, no ads'}</h3>
+    <p class="muted small">${count} free links · videos in ${esc(plan.language)}</p>
+    ${plan.courses.length ? `<h3>Best free courses for ${esc(plan.skill)}, no ads</h3><ul class="learn-list">${plan.courses.map(link).join('')}</ul>` : ''}
+    <h3>Full video courses on YouTube in ${esc(plan.language)}</h3>
+    <ul class="learn-list">${plan.videos.map(video).join('')}</ul>
+    <h3>${plan.courses.length ? 'More free places to learn, no ads' : 'Free courses, no ads'}</h3>
     <ul class="learn-list">${plan.general.map(link).join('')}</ul>
-    <h3>Full video courses on YouTube</h3>
-    <ul class="learn-list"><li><a href="${esc(plan.youtube.url)}" target="_blank" rel="noopener noreferrer">▶ ${esc(plan.youtube.label)}</a></li>
-    ${plan.youtubeEnglish ? `<li><a href="${esc(plan.youtubeEnglish.url)}" target="_blank" rel="noopener noreferrer">▶ ${esc(plan.youtubeEnglish.label)}</a></li>` : ''}</ul>
-    <p class="muted small">The courses above are free and ad-free. YouTube videos are free but YouTube may show ads; InterviewPilot does not control them. Links open in a new tab.</p>`;
+    <details class="learn-more"><summary>Free lessons from official and university YouTube channels (${plan.channels.length})</summary>
+      <ul class="learn-list">${plan.channels.map(video).join('')}</ul></details>
+    <details class="learn-more"><summary>Big course sites: free or free to audit (${plan.more.length})</summary>
+      <ul class="learn-list">${plan.more.map(link).join('')}</ul>
+      <p class="muted small">These sites may ask for a free account. Choose “audit” or “free” to avoid paying.</p></details>
+    <p class="muted small">Courses marked “no ads” are free and ad-free. YouTube videos are free but YouTube may show ads; InterviewPilot does not control them. Links open in a new tab.</p>`;
 }
 function providerChange() {
   const gemini = prefs.provider.value === 'gemini';
