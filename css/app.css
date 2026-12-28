@@ -46,7 +46,7 @@ button {display:inline-flex;align-items:center;justify-content:center;gap:9px;pa
 button:not(:disabled):active {transform:translateY(1px)}
 button:disabled, label:has(input:disabled) {cursor:not-allowed;opacity:.55}
 button:hover:not(:disabled),a:hover,summary:hover {color:var(--teal)}
-button:focus-visible,a:focus-visible,summary:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible,.role:has(:focus-visible),.segments input:focus-visible+span {
+button:focus-visible,a:focus-visible,summary:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible,#dropzone:has(:focus-visible),.segments input:focus-visible+span {
   outline:3px solid var(--accent); outline-offset:4px;
 }
 :focus:not(:focus-visible),h1:focus,main:focus {outline:none}
@@ -93,6 +93,7 @@ nav button:hover:not(:disabled) {color:#78f5d5}
 }
 .hero .wrap {padding-top:clamp(43px,3.8vw,65px)}
 .hero p {margin-top:9px;color:#c1d0e4;font-size:clamp(1rem,1.48vw,1.25rem);letter-spacing:-.012em;line-height:1.4}
+.interview .hero,.report-page .hero,.loading .hero {height:auto;min-height:170px;padding-bottom:55px}
 .content {margin-top:-30px;padding-bottom:56px;position:relative}
 .panel,dialog {background:var(--surface);color:var(--ink);border-radius:19px;box-shadow:var(--shadow);padding:var(--pad)}
 .panel {animation:enter .24s ease-out}
@@ -101,50 +102,56 @@ nav button:hover:not(:disabled) {color:#78f5d5}
 fieldset,legend {border:none;padding:0;min-width:0}
 fieldset {width:100%}
 legend {margin-bottom:17px}
-.roles,.selectors,.segments,.two,.points,.insights,.stats {display:grid}
-.roles {grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
-.role {
-  border:1.5px solid var(--border);box-shadow:inset 0 0 0 .25px var(--border);border-radius:12px;
-  display:flex;flex-direction:column;align-items:flex-start;padding:18px 16px;position:relative;
-  transition:color .18s,background .18s,border-color .18s,box-shadow .18s;
+.selectors,.segments,.points,.insights,.stats,.intake,#preview {display:grid}
+.intake {grid-template-columns:1fr 1fr;gap:clamp(20px,3vw,38px)}
+#dropzone {
+  display:flex;align-items:center;justify-content:center;flex-direction:column;gap:5px;
+  border:1.5px dashed var(--accent);border-radius:13px;padding:16px 12px;min-height:126px;
+  background:color-mix(in srgb,var(--tint) 46%,var(--surface));cursor:pointer;text-align:center;
 }
-.role:hover,.segments label:hover span {border-color:var(--accent);background:color-mix(in srgb,var(--tint) 45%,var(--surface))}
-.role:has(:checked),.segments input:checked+span {border-color:var(--accent);background:var(--tint);box-shadow:inset 0 0 0 1px var(--accent)}
-.role input {
-  position:absolute;right:15px;top:15px;appearance:none;width:20px;height:20px;
-  margin:0;border-radius:50%;border:2px solid #99a5b2;cursor:pointer;
-}
-.role input:focus-visible {outline:none}
-.role input:checked {border-color:var(--teal);background:var(--teal);box-shadow:inset 0 0 0 3px var(--tint)}
-.role .icon {color:var(--teal);width:37px;height:37px;margin-bottom:15px;stroke-width:1.65}
-.role b {font-size:clamp(1rem,1.36vw,1.15rem);letter-spacing:-.026em}
-.role span {margin-top:5px;font-size:clamp(.8rem,1.09vw,.92rem);line-height:1.35;letter-spacing:-.01em;color:var(--muted)}
-.selectors {grid-template-columns:1.12fr .98fr 1.15fr;gap:clamp(18px,2.4vw,32px);margin:28px 0}
-.selectors legend {font-size:1.13rem;margin-bottom:12px;letter-spacing:-.018em}
+#dropzone:hover,#dropzone.dragging {background:var(--tint);border-style:solid}
+#dropzone>.icon {width:30px;height:30px;margin-bottom:4px;color:var(--teal)}
+#dropzone .link {font-weight:700;text-decoration:underline;text-underline-offset:3px}
+.intake-links {display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:10px;flex-wrap:wrap;font-size:.93rem}
+.intake-links button {min-height:28px;gap:6px}
+.job-box {display:flex;flex-direction:column}
+#job {flex:1}
+#setup label:not(#dropzone):not(:has(input)),#setup legend {font-size:1.06rem;font-weight:650;letter-spacing:-.015em}
+.job-box .tag {margin-left:4px;display:inline-block}
+#resume-box {margin-top:16px}
+#upload-note {display:flex;align-items:flex-start;gap:7px;margin-top:14px}
+#upload-note .icon {margin-top:2px}
+#file-error {color:var(--danger)}
+#file-error:not(:empty),#analysis:has(span:not(:empty)) {margin-top:12px;font-size:.94rem}
+#preview {align-items:center;grid-template-columns:minmax(200px,1fr) 2fr;gap:22px;background:var(--tint);border-radius:12px;margin-top:16px;padding:16px 20px}
+#summary {display:grid;gap:5px;font-size:.95rem}
+#summary b {margin-right:6px;color:var(--teal)}
+#role,#title {height:45px;min-width:0;text-overflow:ellipsis}
+.selectors {grid-template-columns:1.22fr 1.1fr .9fr;gap:clamp(18px,2.4vw,32px);margin:20px 0;padding-top:20px;border-top:1px solid var(--line)}
+.selectors>div {min-width:0}
+#setup legend {margin-bottom:9px;line-height:1.5}
+#role {margin-top:9px}
+.segments label:hover span {border-color:var(--accent);background:color-mix(in srgb,var(--tint) 45%,var(--surface))}
+.segments input:checked+span {border-color:var(--accent);background:var(--tint);box-shadow:inset 0 0 0 1px var(--accent)}
+#setup>fieldset .segments {grid-template-columns:1.2fr 1fr .65fr 1fr}
 .segments {grid-template-columns:repeat(3,minmax(0,1fr));position:relative}
 .segments label {display:flex;min-width:0}
 .segments label+label {margin-left:-1px}
-.segments span {display:grid;place-items:center;border:1px solid var(--border);width:100%;min-height:43px;font-size:.965rem;font-weight:500;transition:background .18s}
+.segments span {display:grid;place-items:center;border:1px solid var(--border);width:100%;min-height:45px;font-size:.965rem;text-align:center;padding:6px 5px;line-height:1.3;font-weight:500;transition:background .18s}
 .segments label:first-child span {border-radius:9px 0 0 9px}
 .segments label:last-child span {border-radius:0 9px 9px 0}
 .segments input:checked+span {color:var(--teal);font-weight:700;border-radius:9px;position:relative;z-index:1}
 .segments label:has(:checked) + label span {border-left-color:transparent}
 .segments label:has(+label :checked) span {border-right-color:transparent}
 .segments input:focus-visible+span {z-index:2;position:relative}
-#round-info {margin:-8px 0 16px}
 details {border-top:1px solid var(--line)}
 summary {display:flex;align-items:center;gap:12px;font-size:1.075rem;font-weight:650;letter-spacing:-.015em;padding:17px 4px;list-style:none}
 summary::-webkit-details-marker {display:none}
 summary .icon:last-child {margin-left:auto;transition:transform .2s}
 [open]>summary .icon:last-child,button[aria-expanded="true"] .icon {transform:rotate(180deg)}
-#tailor {border-bottom:1px solid var(--line)}
-#tailor summary {min-height:64px}
-#tailor summary .icon:first-child {color:var(--teal);width:26px;height:26px}
 .tag {font-size:.8rem;font-weight:500;background:var(--tag);padding:2px 9px;border-radius:6px;color:var(--muted);letter-spacing:0}
-.tailor-content {padding:0 4px 18px}
-.two,.insights,.points {grid-template-columns:1fr 1fr;gap:24px}
-.two {margin:14px 0 10px}
-.two label,.answer-title label,dialog label {font-weight:600}
+.insights,.points {grid-template-columns:1fr 1fr;gap:24px}
+.answer-title label,dialog label {font-weight:600}
 .form-footer {margin-top:22px}
 .meta {gap:9px;color:var(--muted);font-weight:500}
 .meta .dot {width:5px;height:5px;margin-inline:10px;background:currentColor}
@@ -155,7 +162,7 @@ summary .icon:last-child {margin-left:auto;transition:transform .2s}
 .start {min-height:51px;font-size:1.15rem;gap:18px;padding-inline:28px}
 .secondary {color:var(--teal);border:1px solid var(--border);background:var(--surface)}
 .secondary:hover:not(:disabled) {border-color:var(--accent);background:var(--tint)}
-textarea,select,input[type="password"] {margin-top:7px;display:block;width:100%;padding:11px 13px;border:1px solid var(--border);border-radius:9px;background:var(--surface);color:var(--ink)}
+textarea,select,input[type="password"],input[type="text"] {margin-top:7px;display:block;width:100%;padding:11px 13px;border:1px solid var(--border);border-radius:9px;background:var(--surface);color:var(--ink)}
 textarea {resize:vertical;min-height:100px;line-height:1.6}
 textarea::placeholder,input::placeholder {color:var(--muted);opacity:.88}
 input[type="checkbox"] {width:18px;height:18px;accent-color:var(--teal);margin:0;flex-shrink:0}
@@ -186,7 +193,7 @@ dialog .options {padding-top:16px;border-top:1px solid var(--line)}
 .progress button {flex-shrink:0}
 
 /* Timed practice and review */
-.interview .hero,.feedback .hero,.loading .hero {height:170px;background-size:100% 134%}
+.interview .hero,.feedback .hero,.loading .hero {min-height:170px;background-size:100% 134%}
 .interview .hero .wrap,.feedback .hero .wrap,.loading .hero .wrap {padding-top:28px}
 .interview h1,.feedback h1,.loading h1 {font-size:2rem}
 .interview .wrap,.feedback .wrap,.loading .wrap {max-width:920px}
@@ -245,9 +252,6 @@ th button {width:100%;justify-content:flex-start;text-align:left;line-height:1.4
 
 @media (max-width:1100px) {
   .wrap {width:93%}
-  .role {padding:15px 13px}
-  .roles {gap:11px}
-  .role b {font-size:1rem}
   .meta {font-size:.94rem}
   .report .actions .primary {margin-left:0}
   .report-top {grid-template-columns:1.2fr 1fr}
@@ -261,14 +265,12 @@ th button {width:100%;justify-content:flex-start;text-align:left;line-height:1.4
   .settings-link::before {margin-right:4px}
   .settings-link span {display:none}
   .mode,nav button {font-size:.9rem}
-  .roles {grid-template-columns:1fr 1fr}
-  .role {padding:14px 14px 14px 62px;justify-content:center;min-height:94px}
-  .role .icon {position:absolute;left:14px;top:calc(50% - 16px);width:32px;height:32px}
-  .role b {padding-right:25px}
-  .role input {width:17px;height:17px;top:14px;right:12px}
   .segments span {font-size:.875rem}
-  .selectors {gap:14px;grid-template-columns:1.1fr .83fr 1.1fr}
-  .selectors legend {font-size:1rem}
+  .selectors {gap:14px;grid-template-columns:1.15fr 1.1fr .85fr}
+  #setup label:not(#dropzone):not(:has(input)),#setup legend {font-size:1rem}
+  #preview {grid-template-columns:1fr 1.4fr}
+  .intake-links {font-size:.85rem}
+  #dropzone strong {font-size:.95rem}
   .hero {height:204px}
   .hero p {max-width:58%}
   .stats {grid-template-columns:repeat(2,1fr)}
@@ -288,16 +290,20 @@ th button {width:100%;justify-content:flex-start;text-align:left;line-height:1.4
   .hero p {max-width:64%;font-size:.95rem}
   .content {margin-top:-22px}
   .selectors {grid-template-columns:1fr 1fr;gap:18px;margin:22px 0}
-  .selectors fieldset:last-child {grid-column:1/-1}
-  .selectors legend {margin-bottom:8px}
-  .roles {gap:10px}
-  .role {padding:12px;min-height:0;justify-content:flex-start}
-  .role .icon {position:static;width:30px;height:30px;margin-bottom:10px}
-  .role b {padding:0}
+  .selectors>div {grid-column:1/-1}
+  .intake,#preview {grid-template-columns:1fr;gap:14px}
+  #preview {padding:14px}
+  #job {min-height:82px;height:82px;flex:auto}
+  #setup>fieldset .segments {grid-template-columns:repeat(2,1fr);gap:8px}
+  #setup>fieldset .segments label {margin:0}
+  #setup>fieldset .segments span {border-radius:9px;border-color:var(--border)}
+  #setup>fieldset .segments input:checked+span {border-color:var(--accent)}
+  .intake-links {margin-top:7px}
+  .hero,.interview .hero,.feedback .hero,.loading .hero {height:auto;min-height:191px;padding-bottom:45px}
   .meta {font-size:.88rem;gap:6px}
   .meta .dot {margin-inline:5px}
   .start {font-size:1rem;padding-inline:17px;gap:9px}
-  .two,.insights,.report-top {grid-template-columns:1fr;gap:16px}
+  .insights,.report-top {grid-template-columns:1fr;gap:16px}
   .progress-row,.review-row {align-items:flex-start;flex-wrap:wrap;gap:14px}
   .trend {width:46%}
   .report .actions button {width:100%}
@@ -328,25 +334,25 @@ th button {width:100%;justify-content:flex-start;text-align:left;line-height:1.4
   nav:not(:has(.tabs)) .mode {order:3;width:100%;margin-bottom:4px}
   nav:not(:has(.tabs)) .settings-link {margin-left:auto}
   .settings-link {min-width:32px}
-  .hero,.interview .hero,.feedback .hero,.loading .hero {height:165px;background-size:155% 122%;background-position:78% bottom}
+  .hero,.interview .hero,.feedback .hero,.loading .hero {height:auto;min-height:165px;padding-bottom:40px;background-size:155% 122%;background-position:78% bottom}
   .hero .wrap,.interview .hero .wrap,.feedback .hero .wrap,.loading .hero .wrap {padding-top:26px}
   .hero h1,.interview h1,.feedback h1,.loading h1 {font-size:clamp(1.28rem,5.7vw,1.64rem);max-width:79%;letter-spacing:-.04em}
   .hero p {margin-top:7px;font-size:.86rem;max-width:62%}
   .content {margin-top:-15px;padding-bottom:26px}
   .panel {border-radius:15px}
   legend {font-size:1.13rem;margin-bottom:13px}
-  .roles {gap:9px}
-  .role {padding:12px 10px}
-  .role .icon {width:28px;height:28px}
-  .role b {font-size:clamp(.82rem,3.6vw,1rem)}
-  .role span {font-size:.76rem;line-height:1.35;margin-top:4px}
-  .role input {top:11px;right:10px}
   .selectors {grid-template-columns:1fr;gap:16px;margin-block:19px}
-  .selectors legend {font-size:.96rem}
   .segments span {min-height:40px;font-size:.9rem}
-  #tailor summary {min-height:55px;gap:7px;font-size:.91rem;padding:12px 0}
-  #tailor summary .icon:first-child {width:20px;height:20px}
   .tag {font-size:.7rem;padding:2px 5px}
+  #setup legend,#setup label:not(#dropzone):not(:has(input)) {font-size:.96rem}
+  #setup legend {margin-bottom:7px}
+  .intake-links {gap:6px}
+  #upload-note {font-size:.82rem}
+  #dropzone strong {font-size:.9rem}
+  .job-box .tag {margin-left:0}
+  #job {font-size:.94rem}
+  #setup>fieldset .segments span {font-size:.85rem}
+  #role {margin-top:7px}
   .form-footer {flex-direction:column;margin-top:16px;gap:13px}
   .meta {font-size:.85rem;gap:8px}
   .meta .icon {width:18px;height:18px}
@@ -380,8 +386,6 @@ th button {width:100%;justify-content:flex-start;text-align:left;line-height:1.4
   .practice .hero .wrap {padding-top:37px}
   .practice .hero h1 {font-size:2.5rem}
   .selectors {margin-block:23px}
-  .role {padding-block:15px}
-  .role .icon {margin-bottom:11px}
   .interview-panel textarea {height:126px}
 }
 .print-answer {display:none}

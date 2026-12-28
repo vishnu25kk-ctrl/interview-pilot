@@ -7,7 +7,7 @@ Entry for the GeeksforGeeks x OpenAI "Build with Codex" contest. Must look polis
 - Pure static site: index.html + css/app.css + js/*.js (ES modules) + data/questions.js. No build step, no npm deps, no backend.
   Must work when served from GitHub Pages and from `npx serve .` / `python -m http.server`.
 - AI calls go straight from the browser to an LLM API using a key the user pastes into Settings (stored only in localStorage, never committed).
-  Providers: Google Gemini (default; free key from aistudio.google.com; model `gemini-2.5-flash`, REST generateContent endpoint)
+  Providers: Google Gemini (default; free key from aistudio.google.com; model `gemini-3.5-flash-lite` with fallbacks, REST generateContent endpoint)
   and OpenAI (Chat Completions, model `gpt-4.1-mini`). Wrap both behind one `ai.js` with `complete(prompt, {json:true})`.
 - EVERYTHING must still work with NO key: offline mode scores answers with a keyword/key-point rubric and uses the built-in bank. Show a clear badge "Offline scoring" vs "AI scoring".
 - No personal data. No real company names of the author's employers. Generic sample resume only.

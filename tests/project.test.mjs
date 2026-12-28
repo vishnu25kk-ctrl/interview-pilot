@@ -5,7 +5,7 @@ import { offlineScore, delivery } from '../js/scoring.js';
 import { reviseQueue, saveSession, loadProgress } from '../js/storage.js';
 import { summarise, markdown } from '../js/report.js';
 
-test('original bank covers all four tracks with valid, usable rubrics', () => {
+test('every bank question has a unique ID and a usable rubric', () => {
   assert.ok(questions.length >= 60);
   assert.equal(new Set(questions.map(q=>q.q)).size,questions.length);
   assert.equal(new Set(questions.map(q=>q.id)).size,questions.length);
@@ -16,15 +16,11 @@ test('original bank covers all four tracks with valid, usable rubrics', () => {
   }
 });
 
-test('every setup yields the requested count of distinct, relevant questions', () => {
-  for (const role of ['bi','sql','de','hr']) for (const round of ['Technical','HR','Mixed']) {
-    for (const count of [5,8,12]) for (const level of [1,2,3]) {
-      const set = selectQuestions({role, round, count, level});
-      assert.equal(new Set(set.map(q=>q.id)).size, count);
-      if (round === 'HR') assert.ok(set.every(q=>q.behavioural));
-      if (round === 'Technical' && role !== 'hr') assert.ok(set.every(q=>q.role===role));
-      if (round === 'Mixed') assert.ok(set.some(q=>q.behavioural) && set.some(q=>!q.behavioural));
-    }
+test('data specialities still support focused practice within the combined pack', () => {
+  for (const [title,track] of [['Power BI Developer','bi'],['SQL Analyst','sql'],['Data Engineer','de']]) {
+    const set = selectQuestions({role:'data',title,round:'Technical',count:12,level:2});
+    const bank = set.filter(q=>!q.personal);
+    assert.ok(bank.length >= 10 && bank.every(q=>q.id.startsWith(track+'-')));
   }
 });
 

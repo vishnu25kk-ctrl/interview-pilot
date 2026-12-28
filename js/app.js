@@ -1,9 +1,8 @@
-import {selectQuestions} from '../data/questions.js';
 import {assess, tailor} from './ai.js';
 import {countWords, delivery, offlineScore} from './scoring.js';
 import {canListen, canSpeak, listen, speak} from './speech.js';
 import {loadSettings, saveSettings, loadProgress, saveSession, clearProgress, weakThreshold} from './storage.js';
-import {setup, progress, roles, levels} from './setup.js';
+import {setup, progress, bindSetup} from './setup.js';
 import {review, report, download} from './report.js';
 import {escapeHTML as esc, icon, time} from './ui.js';
 
@@ -12,8 +11,8 @@ const main = $('#main');
 const settings = $('#settings');
 const prefs = $('#prefs').elements;
 let options = loadSettings();
-let config = {role:'bi', level:2, count:8, round:'Technical'};
-let session, turn, pending, view, confirmation, planned;
+let defaults = {level:2, count:8, round:'Mixed'};
+let session, turn, pending, view, confirmation, setupForm;
 const busy = () => ['interview','feedback','loading'].includes(view);
 const announce = text => { $('#live').textContent = text; };
 
@@ -29,6 +28,8 @@ function header() {
 }
 
 function page(name, title, subtitle, body, notice = '') {
+  setupForm?.dispose();
+  setupForm = null;
   view = name;
   header();
   document.title = 'InterviewPilot · ' + title;
@@ -44,28 +45,13 @@ function page(name, title, subtitle, body, notice = '') {
 
 function home() {
   session = null;
-  page('practice', 'Set up your interview', 'Choose your role and customise your practice session.', setup(config));
-  refreshSetup();
+  page('practice', 'Upload your resume', 'Get interviewed for the job you want.', setup(defaults));
+  setupForm = bindSetup($('#setup'),options,start);
 }
 function historyPage() {
   session = null;
   page('history', 'Interview history', 'Track your scores and revisit questions that need practice.', progress());
 }
-function refreshSetup() {
-  const form = new FormData($('#setup'));
-  const role = form.get('role'), experience = form.get('experience');
-  config = {role, title:roles[role][0], level:levels.indexOf(experience)+1, experience,
-    count:Number(form.get('count')), round:form.get('round')};
-  planned = selectQuestions(config);
-  const minutes = Math.ceil(planned.reduce((total,q)=>total+q.timeSec,0)/60);
-  $('#duration').textContent = 'About ' + minutes + ' min';
-  $('#round-info').hidden = role !== 'hr' || config.round === 'HR';
-  $('#round-info').textContent = 'Technical questions for this track cover Power BI, SQL and data engineering.';
-  $('#tailor-info').innerHTML = options.key
-    ? 'Starting sends this text to your AI provider for tailored questions. Remove personal details. The text is not saved.'
-    : 'Tailoring needs an API key in <button type="button" class="link" data-action="settings">Settings</button>. Without a key you’ll practise with built-in questions.';
-}
-
 function providerChange() {
   const gemini = prefs.provider.value === 'gemini';
   prefs.key.value = prefs.provider.value === options.provider ? options.key : '';
@@ -90,7 +76,7 @@ $('#prefs').addEventListener('submit', event => {
   settings.close();
   if (session) session.offline = false;
   header();
-  if (view === 'practice') refreshSetup();
+  setupForm?.updateOptions(options);
   announce('Settings saved. ' + (options.key?'AI':'Offline') + ' scoring.');
 });
 
@@ -108,7 +94,7 @@ $('#confirm').addEventListener('close', event => {
   confirmation = null;
 });
 
-function begin(questions, role = config.title, round = config.round) {
+function begin(questions, role, round) {
   session = {questions, role, round, results:[], index:0, offline:false, followUpUsed:false, notice:'', ...voicePreferences()};
 }
 function voicePreferences() {
@@ -123,24 +109,23 @@ function requestOptions() {
   return {key:options.key, provider:options.provider, signal:pending.signal};
 }
 
-async function start() {
-  const resume = $('#resume').value.trim(), job = $('#job').value.trim();
-  begin(planned);
-  if (resume || job) {
-    if (options.key) {
-      page('loading','Preparing your interview',config.title,
-        '<div class="panel empty"><p role="status">Creating questions from your resume and job description…</p><button class="secondary" data-action="offline">Use built-in questions now</button></div>');
-      const request = requestOptions();
-      try {
-        const tailored = await tailor(config, resume, job, request);
-        if (request.signal.aborted) return;
-        session.questions = tailored;
-      } catch (err) {
-        if (request.signal.aborted) return;
-        fallback(err);
-      }
-      pending = null;
-    } else session.notice = 'No API key saved. Using built-in questions without sending your text.';
+async function start(config, questions, resume, job, failure) {
+  defaults = {level:config.level, count:config.count, round:config.round};
+  begin(questions,config.title,config.round);
+  if (failure) fallback(failure);
+  else if (options.key) {
+    page('loading','Preparing your interview',config.title,
+      '<div class="panel empty"><p role="status">Creating questions for your role and round…</p><button class="secondary" data-action="offline">Use built-in questions now</button></div>');
+    const request = requestOptions();
+    try {
+      const tailored = await tailor(config, resume, job, request);
+      if (request.signal.aborted) return;
+      session.questions = tailored;
+    } catch (err) {
+      if (request.signal.aborted) return;
+      fallback(err);
+    }
+    pending = null;
   }
   ask();
 }
@@ -189,7 +174,7 @@ function readQuestion(current) {
     $('.orb').classList.remove('active');
     if (notice) $('#mic-notice').textContent = notice;
     startTimer(current);
-  });
+  }, current.question.personal || current.question.generated);
 }
 function startTimer(current) {
   if (current.started !== null || current.submitted) return;
@@ -335,10 +320,6 @@ const actions = {
   home: () => busy() ? actions.exit() : home(),
   history: historyPage, settings:openSettings, close:()=>settings.close(),
   'remove-key':()=>{prefs.key.value='';prefs.key.focus();},
-  sample:()=>{
-    $('#resume').value = 'Analytics graduate. Built a sales dashboard with Power BI, cleaned monthly CSV files in Power Query and wrote SQL to compare product trends.';
-    $('#job').value = 'Build self-service reports, validate metrics, explain trends to stakeholders and improve refresh performance.';
-  },
   mic:toggleMic, skip:()=>submit(true), submit:()=>submit(),
   next:()=>advance(), follow:()=>advance(true),
   offline:()=>{
@@ -372,20 +353,13 @@ document.addEventListener('click', event => {
     button.setAttribute('aria-expanded',String(!row.hidden));
   }
 });
-main.addEventListener('submit',event=>{event.preventDefault();start();});
 main.addEventListener('input',event=>{
   if (event.target.id === 'answer') {turn.stopReading?.(); startTimer(turn); updateWords();}
 });
 prefs.provider.addEventListener('change',providerChange);
 main.addEventListener('change',event=>{
   const input = event.target;
-  if (view === 'practice' && input.type === 'radio') {
-    if (input.name === 'role') {
-      if (input.value === 'hr') $('#setup').elements.round.value = 'HR';
-      else if (config.role === 'hr') $('#setup').elements.round.value = 'Technical';
-    }
-    refreshSetup();
-  } else if (input.id === 'read') {
+  if (input.id === 'read') {
     session.read = input.checked;
     if (!input.checked) turn.stopReading?.();
     else if (!turn.mic) readQuestion(turn);
@@ -394,5 +368,5 @@ main.addEventListener('change',event=>{
     turn.mic?.armSilence();
   }
 });
-window.addEventListener('pagehide',()=>{if (busy()) exitSession();});
+window.addEventListener('pagehide',()=>{setupForm?.dispose(); if (busy()) exitSession();});
 home();

@@ -32,7 +32,7 @@ export function summarise(results) {
 }
 
 function stats(d) {
-  return `<dl class="stats">${[['Words',d.words],['Filler words',d.fillers],['WPM',d.wpm ?? '—'],
+  return `<dl class="stats">${[['Words',d.words],['Filler words',d.fillers],['WPM',d.wpm ?? 'Typed'],
     ['Time used',time(d.seconds)+' / '+time(d.limit)]].map(([k,v])=>`<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>`;
 }
 function dimensionsList(scores) {
@@ -57,7 +57,7 @@ export function report(session) {
       <p class="muted">${results.length} questions · ${results.filter(r=>r.skipped).length} skipped</p>
       ${dimensionsList(s.scores)}</div>${radar(s.scores)}</div>
     <section><h2>Delivery</h2>${stats(s)}
-    ${s.wpm === null ? '<p class="muted small">Speaking pace is available for voice answers.</p>' : ''}</section>
+    ${s.wpm === null ? '<p class="muted small">Speaking pace (WPM) is measured for voice answers. Use the mic to see it.</p>' : ''}</section>
     <section class="insights"><div><h2>Top 3 things to fix</h2><ol>${s.fixes.map(f=>'<li>'+esc(f)+'</li>').join('')}</ol></div>
     <div><h2>Strongest answer</h2>${s.strongest ? `<p><b>${esc(s.strongest.question.q)}</b></p><p class="verbatim">${esc(s.strongest.answer)}</p>` : '<p>No answers submitted.</p>'}</div></section>
     <section><h2>Question breakdown</h2><p class="muted">Expand a question to review its feedback.</p>
@@ -75,7 +75,7 @@ export function report(session) {
 }
 
 function deliveryText(d) {
-  return `${d.words} words · ${d.fillers} fillers · ${d.wpm === null ? 'No voice data' : d.wpm+' WPM'} · ${time(d.seconds)} of ${time(d.limit)}`;
+  return `${d.words} words · ${d.fillers} fillers · ${d.wpm === null ? 'Typed answer' : d.wpm+' WPM'} · ${time(d.seconds)} of ${time(d.limit)}`;
 }
 const scoreText = scores => dimensions.map(k=>k+' '+scores[k]+'/10').join(' · ');
 const quote = text => String(text).replace(/[<>]/g, ch=> ch === '<' ? '&lt;' : '&gt;').replace(/^/gm,'> ');

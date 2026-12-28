@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { listen } from '../js/speech.js';
+import { listen, speak } from '../js/speech.js';
 
 class Recognition {
   start() { this.onstart(); }
@@ -80,4 +80,20 @@ test('manual stop cancels a pending hands-free submission', async t => {
   await mic.stop();
   t.mock.timers.tick(4000);
   assert.deepEqual(ended,[false]);
+});
+
+test('personalised questions use only on-device speech synthesis', t => {
+  const remote = {lang:'en-US',localService:false}, local = {lang:'en-GB',localService:true};
+  let spoken, notice;
+  const voices = [remote];
+  globalThis.speechSynthesis = {getVoices:()=>voices, speak(utterance){spoken = utterance; utterance.onend();}};
+  globalThis.SpeechSynthesisUtterance = class { constructor(text){this.text = text;} };
+  t.after(()=>{delete globalThis.speechSynthesis; delete globalThis.SpeechSynthesisUtterance;});
+  speak('Private project',message=>{notice=message;},true);
+  assert.equal(spoken,undefined);
+  assert.match(notice,/local|on.device/i);
+  voices.push(local);
+  speak('Private project',()=>{},true);
+  assert.equal(spoken.voice,local);
+  assert.equal(spoken.text,'Private project');
 });

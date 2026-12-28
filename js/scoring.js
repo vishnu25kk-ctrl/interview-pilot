@@ -14,13 +14,42 @@ export function labels(question) {
   return question.keyPoints.map(p => question.generated ? p : p.split('|')[0].replaceAll('?', '').replaceAll('.', '-'));
 }
 
-function matches(text, pattern, generated) {
-  if (generated) {
-    const terms = pattern.toLowerCase().match(/[\p{L}\p{N}]+/gu)?.filter(x => x.length > 2) ?? [];
-    const tokens = new Set(text.toLowerCase().match(/[\p{L}\p{N}]+/gu));
-    return terms.length > 0 && terms.filter(x => tokens.has(x)).length >= Math.ceil(terms.length * .65);
+const STOP = new Set(['the','and','for','with','into','from','that','this','your','you','are','was','its','per','one','use','how','what','why']);
+
+// Light stemmer so "filters", "filtered" and "filtering" all match "filter".
+export function stem(word) {
+  let w = word.toLowerCase();
+  if (w.length <= 3) return w;
+  for (const suf of ['ations','ation','ments','ment','ings','ing','ies','ied','ers','er','ed','es','s','ly']) {
+    if (w.length - suf.length >= 3 && w.endsWith(suf)) {
+      w = w.slice(0, -suf.length) + (suf === 'ies' || suf === 'ied' ? 'y' : '');
+      break;
+    }
   }
-  return new RegExp('\\b(?:' + pattern + ')\\b', 'i').test(text);
+  return w.replace(/e$/, '');
+}
+
+const stemsOf = text => (text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [])
+  .filter(x => x.length > 2 && !STOP.has(x)).map(stem);
+
+// Fraction (0..1) of an alternative's meaningful words that appear in the answer, by stem.
+function stemCoverage(answerStems, phrase) {
+  const terms = [...new Set(stemsOf(phrase.replace(/[?()\\[\]^$*+{}.]/g, ' ')))];
+  if (!terms.length) return 0;
+  const hits = terms.filter(t => answerStems.some(a => a === t || (t.length >= 5 && a.startsWith(t)) || (a.length >= 5 && t.startsWith(a))));
+  return hits.length / terms.length;
+}
+
+// Returns credit for one key point: 1 = covered, 0.5 = partly covered, 0 = missed.
+export function matchCredit(text, pattern, generated) {
+  const answerStems = stemsOf(text);
+  if (generated) {
+    const c = stemCoverage(answerStems, pattern);
+    return c >= .65 ? 1 : c >= .4 ? .5 : 0;
+  }
+  try { if (new RegExp('\\b(?:' + pattern + ')\\b', 'i').test(text)) return 1; } catch { /* fall through to stem match */ }
+  const best = Math.max(0, ...pattern.split('|').map(alt => stemCoverage(answerStems, alt)));
+  return best >= 1 ? 1 : best >= .5 ? .5 : 0;
 }
 
 const star = [
@@ -34,12 +63,16 @@ export function offlineScore(question, text) {
   const words = countWords(text);
   const covered = [], missed = [];
   const points = labels(question);
+  let credit = 0;
   question.keyPoints.forEach((pattern, index) => {
-    const hit = words && matches(text, pattern, question.generated);
-    (hit ? covered : missed).push(points[index]);
+    const c = words ? matchCredit(text, pattern, question.generated) : 0;
+    credit += c;
+    if (c === 1) covered.push(points[index]);
+    else if (c > 0) covered.push(points[index] + ' (partly)');
+    else missed.push(points[index]);
   });
 
-  const coverage = covered.length / points.length;
+  const coverage = points.length ? credit / points.length : 0;
   const evidence = /\b(because|therefore|example|so that|such as|instead|otherwise|trade.off|which|result|if|when)\b|\d/i.test(text);
   const ordered = /\b(first|second|then|next|finally|however|so|but|because|therefore|while)\b/i.test(text);
   const clauses = text.trim().split(/[.!?;\n]+/).filter(s => s.trim()).length;

@@ -66,7 +66,7 @@ test('Gemini and OpenAI use the selected endpoint, header and JSON response form
     const body = JSON.parse(init.body);
     assert.equal(url.includes(key), false);
     if (url.startsWith('https://generativelanguage.googleapis.com/')) {
-      assert.match(url, /gemini-2\.5-flash:generateContent$/);
+      assert.match(url, /gemini-3\.5-flash-lite:generateContent$/);
       assert.equal(init.headers['x-goog-api-key'], key);
       assert.equal(body.generationConfig.responseMimeType, 'application/json');
       return Response.json({candidates:[{content:{parts:[{text:'{"value":42}'}]}}]});

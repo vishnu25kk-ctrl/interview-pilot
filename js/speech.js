@@ -2,7 +2,7 @@ const Recognition = globalThis.SpeechRecognition || globalThis.webkitSpeechRecog
 export const canListen = Boolean(Recognition);
 export const canSpeak = Boolean(globalThis.speechSynthesis && globalThis.SpeechSynthesisUtterance);
 
-export function speak(text, onDone) {
+export function speak(text, onDone, localOnly = false) {
   let ended = false;
   function finish(notice = '') {
     if (ended) return;
@@ -20,6 +20,15 @@ export function speak(text, onDone) {
   try {
     const utterance = new SpeechSynthesisUtterance(text);
     utterance.lang = 'en-US';
+    if (localOnly) {
+      const voice = speechSynthesis.getVoices().find(v=>v.localService && /^en\b/i.test(v.lang));
+      if (!voice) {
+        finish('No local English voice is available. Read this personalised question on screen.');
+        return () => {};
+      }
+      utterance.voice = voice;
+      utterance.lang = voice.lang;
+    }
     utterance.onstart = () => clearTimeout(watchdog);
     utterance.onend = () => finish();
     utterance.onerror = () => finish('Read aloud stopped. You can still answer.');

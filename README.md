@@ -1,10 +1,12 @@
 # InterviewPilot
 
-InterviewPilot is a browser-based mock interview coach for data and analytics jobs. Pick a role, answer timed questions by voice or text, and review your technique and delivery. You can complete a whole session without an account or an API key.
+**Upload your resume. Get interviewed for the job you want.**
+
+InterviewPilot is a browser-based mock interview coach for any occupation or career stage. Practise timed questions by voice or text, get feedback on each answer and review your delivery. You can complete a tailored interview without an account or an API key.
 
 Built for the GeeksforGeeks × OpenAI **Build with Codex** contest.
 
-![InterviewPilot setup with four roles, experience level, question count and round controls](docs/screenshot.png)
+![InterviewPilot with a fictional nursing resume, detected experience, skills and interview settings](docs/screenshot.png)
 
 ## Run locally
 
@@ -20,35 +22,55 @@ Use localhost or HTTPS for microphone access. Support for browser speech recogni
 
 ## Try a round
 
-1. Choose **Power BI Developer**, **SQL / Data Analyst**, **Data Engineer**, or **Behavioural / HR**. Set experience, choose 5, 8 or 12 questions and select a Technical, HR or Mixed round. The behavioural track starts with HR. Its technical questions span the three data tracks.
-2. Start with **Offline scoring** or configure an AI provider below. For a tailored round, expand **Tailor to your resume**, paste redacted experience and a job description, or try the fictional sample.
-3. Listen to the question or turn off **Read aloud**. Type, or choose **Start mic** and watch the live transcript. Stop the microphone to edit. Hands-free mode submits after four seconds of silence following speech. When time runs out, the current answer is submitted.
-4. Review the score, covered and missed points and **Say it better**. With AI enabled, you can accept one optional follow-up if the answer lacks depth.
-5. Finish to see the score radar, question breakdown, delivery statistics, strongest answer and three coaching tips. Expand a question to inspect it. Download a Markdown report, print or save a PDF, or retry weak questions immediately.
+1. Drop a **PDF, DOCX, TXT or MD** resume on the upload area or select **browse files**. You can also choose **Paste resume text** or **Try a sample**. Add a job description or a target title if you have one.
+2. Check the estimated experience and top skills. Edit **Target role** or select a **Role pack** to change direction. To practise without a resume, pick a pack, enter a job title, choose **Other (type a role)** or leave the form empty for general practice.
+3. Set your experience and choose **5, 8 or 12** questions. Pick **Technical / role-specific**, **Behavioural / HR**, **Mixed** or **Resume deep-dive**. Use the last option to practise explaining your contributions, choices and results.
+4. Listen to the question or turn off **Read aloud**. Type, or choose **Start mic** and watch the live transcript. Stop the microphone to edit. Hands-free mode submits after four seconds of silence following speech. When time runs out, the current answer is submitted.
+5. Review the score, covered and missed points and **Say it better**. With AI enabled, you can accept one optional follow-up if the answer lacks depth.
+6. Finish to see the score radar, question breakdown, delivery statistics, strongest answer and three coaching tips. Expand a question to inspect it. Download a Markdown report, print or save a PDF, or retry weak questions immediately.
+
+### Resume parsing and question selection
+
+The browser reads plain text and Markdown directly. For DOCX, it unpacks `word/document.xml` using a small ZIP reader and the browser’s `DecompressionStream`. Selecting a PDF loads the PDF.js 4 module and worker from jsDelivr on demand. That download needs a connection even in offline scoring mode. The PDF bytes stay in the browser. For scans, password-protected files, unsupported browsers or a blocked CDN, use **Paste resume text**. Images need OCR before pasting.
+
+Without a key, local rules find job titles, keywords, listed skills, work highlights and stated years of experience. A target title takes priority over the role in the resume. Check the result before starting, especially when changing careers or using a resume with dates alone.
+
+The offline bank has **155 questions** with timing, difficulty, reference answers and synonym patterns. It includes 26 shared behavioural questions, 15 general questions and 12 role packs with at least six questions each. Templates add questions about your own work and skills. Longer rounds use adjacent difficulty levels and general scenarios to fill remaining places.
+
+| Role packs | | |
+| --- | --- | --- |
+| Software Engineer | Data/BI Analyst | Sales/Business Development |
+| Customer Support | Marketing | Finance/Accounting |
+| Healthcare/Nursing | Teaching | Design/UX |
+| Mechanical/Civil Engineering | HR/Recruiter | Project Manager |
+
+The data pack retains the original 48 specialist questions. Set a more specific title such as **SQL Analyst** or **Data Engineer** to focus the round. For other occupations, enter a custom title and include a line such as `Skills: sourdough, pastry decoration` in the resume.
 
 ### How feedback works
 
-- **Offline** uses 64 original questions, 16 per track, with reference answers, timing, difficulty and synonym patterns. Topics include DAX, Power Query, modelling, row-level security, SQL, pandas, ETL, Snowflake and behavioural scenarios. Longer sets draw on adjacent difficulty levels.
 - **Rubric** scores accuracy (45%), depth (25%), structure (15%) and communication (15%) on a ten-point scale. Behavioural structure checks for situation, task, action and result (STAR). Offline matching can miss valid paraphrases or reward isolated terms. It provides a reference response to practise against.
-- **Delivery** counts words, common fillers and elapsed time locally. Words per minute uses the voice transcript and speech timing. A dash means no spoken sample was available. Skipped questions score zero and count in the overall average.
-- **Review** queues built-in questions below 7/10 after one day. Successful reviews extend the interval to three days, then seven days. A third success retires the question. A miss restarts the sequence. AI-generated questions are available for immediate retry while the report is open.
+- **Delivery** counts words, common fillers and elapsed time locally. Words per minute uses the voice transcript and speech timing. A typed answer has no measured speaking pace. Skipped questions score zero and count in the overall average.
+- **Review** queues built-in questions below 7/10 after one day. Successful reviews extend the interval to three days, then seven days. A third success retires the question. A miss restarts the sequence. Resume templates and AI-generated questions are available for immediate retry while the report is open. They stay out of the saved queue.
 - **Accessibility** includes native keyboard controls, focus indicators, live feedback, reduced-motion support, automatic light and dark themes and layouts down to 360 px. Use Tab to move between groups, arrow keys to change a radio selection and Escape to close a dialog.
 
 ## Optional AI scoring
 
 1. Sign in to [Google AI Studio](https://aistudio.google.com/apikey). Create a free API key using a new or existing eligible project, following [Google’s key guide](https://ai.google.dev/gemini-api/docs/api-key). Check [free-tier availability and pricing](https://ai.google.dev/gemini-api/docs/pricing) for your account before use.
-2. In **Settings**, leave **Google Gemini** selected, paste the key and save. The app requests `gemini-2.5-flash` through the REST [generateContent endpoint](https://ai.google.dev/api/generate-content). Google [documents automatic routing of this deprecated model](https://ai.google.dev/gemini-api/docs/deprecations#gemini-2.5-flash-models) to a replacement, so the serving model and rates can differ.
+2. In **Settings**, leave **Google Gemini** selected, paste the key and save. The app requests `gemini-3.5-flash-lite` (falling back to `gemini-flash-latest` and `gemini-3.5-flash` if a model is busy or retired) through the REST [generateContent endpoint](https://ai.google.dev/api/generate-content).
 3. To use OpenAI instead, select **OpenAI** and save your own [API key](https://platform.openai.com/api-keys). The app calls [GPT-4.1 mini](https://developers.openai.com/api/docs/models/gpt-4.1-mini) through Chat Completions. Provider charges and quotas may apply.
 
-The badge changes to **AI scoring** when a key is saved. An authentication, rate-limit, timeout, network or response-format error switches the round to offline scoring. Tailoring falls back to the built-in question bank. A new interview retries the configured provider. To return to offline mode, select **Clear key**, then **Save settings**.
+The badge changes to **AI scoring** when a key is saved. The app makes one structured profile request for the current resume and optional job, then a separate request at interview start for the selected number of questions. Changing the source text can trigger a new analysis. Changing the role, round or question count reuses the profile. A manual role selection takes priority over the AI suggestion.
+
+An authentication, rate-limit, timeout, network or response-format error switches the round to offline scoring. Tailoring falls back to the built-in question bank. A new interview retries the configured provider. To return to offline mode, select **Clear key**, then **Save settings**.
 
 AI feedback is practice guidance. The prompt limits rewrites to the candidate’s answer and the reference, and asks for placeholders where experience is missing. Check any suggested wording against your own experience.
 
 ## Privacy
 
 - The site has no application server, analytics or tracking. A pasted key is saved only in this browser’s `localStorage` and sent directly to the selected provider for authentication. Browser storage is readable by scripts on the same origin. Use a trusted, private device and origin, limit the key’s permissions and quota, and clear it after use. Never include a key in source files.
-- AI scoring sends the question, rubric, reference and answer to the provider. Tailoring also sends the text supplied for that purpose. Remove names, contact details, secrets and client information first. Browser speech services may process audio online, even when scoring is offline. Use typing and disable read-aloud for local-only practice.
-- History keeps up to 100 session summaries, question categories and scores, plus built-in question IDs and review dates. Raw answers, resume text, job descriptions and generated question text stay out of saved progress. **History → Clear history** removes progress separately from settings. Downloaded or printed reports include your answers.
+- Resume and job text stay in the browser unless you configure an AI provider. With a key, the selected provider receives text for profile detection on upload, when you finish editing, or when you enable AI with a resume already loaded. It also receives the text for question generation. Scoring sends the question, rubric, reference and answer. Remove names, contact details, secrets and client information before uploading or pasting.
+- The app uses an on-device English voice for personalised prompts and falls back to the screen if none is available. Microphone recognition may process audio online, even during offline scoring. Type your answers to avoid sending audio.
+- History keeps up to 100 session summaries, question categories and scores, plus built-in question IDs and review dates. Raw answers, resume text, job descriptions and generated question text stay out of saved progress. **History → Clear history** removes progress separately from settings. Downloaded or printed reports include your answers and may contain details from personalised questions.
 
 ## Architecture
 
@@ -56,7 +78,11 @@ AI feedback is practice guidance. The prompt limits rewrites to the candidate’
 flowchart TD
     Page["index.html + css/app.css"] --> App["js/app.js · session and views"]
     App --> Setup["js/setup.js + js/ui.js · controls"]
-    App --> Bank["data/questions.js · question bank"]
+    Setup --> Resume["js/resume.js · local file extraction"]
+    Resume -->|PDF uploads only| CDN["jsDelivr · PDF.js and worker"]
+    Setup --> Roles["js/roles.js · packs and local profiles"]
+    Setup --> Bank["data/questions.js · bank and templates"]
+    Setup --> AI
     App --> Voice["js/speech.js · browser speech APIs"]
     App --> Score["js/scoring.js · rubric and delivery"]
     App --> AI["js/ai.js · complete(prompt, options)"]
@@ -76,7 +102,9 @@ Use a recent Node.js release with built-in test runner support for directory dis
 node --test tests/
 ```
 
-Tests cover rubric matching, STAR structure, fillers, speaking pace, JSON parsing, both provider request formats, simulated API errors, bank selection, reports, review scheduling, privacy and simulated microphone events. No key or network connection is needed for the tests.
+Tests cover TXT and Markdown extraction, invalid files, role and experience detection, templates, question counts across packs and rounds, AI profiles, rubric matching, STAR structure, fillers, speaking pace, JSON parsing, both provider request formats, simulated API errors, bank selection, reports, review scheduling, privacy and simulated microphone events. No key or network connection is needed for the Node tests.
+
+For a browser smoke test, upload [the fictional TXT resume](tests/fixtures/mira-vale.txt) and [the matching PDF](tests/fixtures/mira-vale.pdf) separately. Both should show **Registered Nurse**, **4 years** and **Triage**. Try a five-question resume deep-dive, submit an answer, finish the round and open History. The saved summary should contain the role and scores without the resume or answer text.
 
 ## Built with Codex
 

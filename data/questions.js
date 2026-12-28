@@ -1,8 +1,12 @@
+import {packs} from '../js/roles.js';
+
 // Each rubric starts with a readable label followed by accepted alternatives.
 // Only these hand-authored patterns are interpreted as regular expressions.
 export const questions = [];
-function add(role, category, difficulty, timeSec, q, keyPoints, modelAnswer) {
-  questions.push({id:role + '-' + (questions.length + 1), role, category, difficulty, timeSec,
+function add(track, category, difficulty, timeSec, q, keyPoints, modelAnswer) {
+  // Preserve v1 IDs so a saved review still points at the same question.
+  const role = ['bi','sql','de'].includes(track) ? 'data' : track;
+  questions.push({id:track + '-' + (questions.length + 1), role, category, difficulty, timeSec,
     q, keyPoints, modelAnswer, behavioural:role === 'hr'});
 }
 
@@ -153,30 +157,30 @@ add('de', 'Snowflake', 3, 105, 'A large Snowflake table is scanned almost entire
   ['micro.partitions|partition metadata', 'query profile|partitions scanned', 'filter|predicate|cast', 'clustering|cluster key|reclustering'],
   'I check partitions scanned in the query profile. Snowflake uses micro-partition metadata to skip ranges. I simplify the date predicate, inspect overlap and evaluate clustering by a frequent filter only if scan savings justify maintenance costs.');
 
-add('hr', 'Teamwork', 1, 90, 'Tell me about a time you helped a teammate who was stuck on an analysis.',
+add('hr', 'Teamwork', 1, 90, 'Tell me about a time you helped a teammate who was stuck on a task.',
   ['shared goal|goal|deadline|needed', 'listen|asked|listened', 'pairing|worked together|paired|explained', 'outcome|finished|result|learned'],
   'Describe when a teammate was blocked and the shared goal. Explain what you asked to understand the issue, how you paired on a small example and what the teammate could do independently as a result.');
-add('hr', 'Learning', 1, 90, 'Describe a time you had to learn a new data tool quickly. How did you know you were ready to use it?',
+add('hr', 'Learning', 1, 90, 'Describe a time you had to learn a new tool quickly. How did you know you were ready to use it?',
   ['deadline|needed|goal', 'practice|practised|tutorial|prototype', 'validation|checked|compared|tested', 'result|delivered|feedback'],
-  'Set out the task and deadline. Name the skill gap, how you used a tutorial and a practice dataset, and how you checked your work against a trusted result. Close with the feedback you received.');
+  'Set out the task and deadline. Name the skill gap, how you used a tutorial and a practice exercise, and how you checked your work against a trusted result. Close with the feedback you received.');
 add('hr', 'Ownership', 1, 90, 'Tell me about a mistake you found in your own work. What did you do next?',
   ['impact|affected|risk', 'disclosure|told|informed|notified', 'correction|fixed|corrected|reran', 'prevention|check|test|prevent'],
   'Explain when you noticed the mistake, what was affected and who needed to know. Describe how you informed them, corrected and verified the output, then added a check to prevent a repeat. Give the actual outcome.');
-add('hr', 'Communication', 1, 90, 'Give an example of explaining a technical finding to someone without a data background.',
+add('hr', 'Communication', 1, 90, 'Give an example of explaining a complex idea to someone new to the subject.',
   ['audience|stakeholder|decision', 'plain language|analogy|simple|jargon', 'visual|chart|example', 'understanding|feedback|agreed|result'],
-  'Describe the decision the audience needed to make. Explain how you used plain language and one chart to show the finding and its limits. Say how you checked understanding and what changed as a result.');
+  'Describe the decision the audience needed to make. Explain how you used plain language and one example to show the idea and its limits. Say how you checked understanding and what changed as a result.');
 add('hr', 'Feedback', 1, 90, 'Tell me about a piece of critical feedback that changed how you worked.',
   ['feedback|criticism|review', 'clarification|asked|listened', 'change|changed|implemented|adjusted', 'result|improved|followed up'],
   'Describe the work and the feedback without blaming anyone. Explain what you asked to clarify the concern, the specific change you made, and how you followed up to see whether the result improved.');
-add('hr', 'Prioritisation', 2, 105, 'Describe a time two stakeholders needed different analyses by the same deadline. How did you choose?',
+add('hr', 'Prioritisation', 2, 105, 'Describe a time two stakeholders needed different tasks completed by the same deadline. How did you choose?',
   ['competing requests|deadline|both teams', 'impact|urgency|risk', 'trade-off|agreed|negotiated|communicated', 'delivery|delivered|result|outcome'],
   'Set the context of the competing requests and your deadline. Explain how you compared impact and urgency, negotiated a smaller first delivery and agreed on timing. Close with the outcome for both teams.');
-add('hr', 'Conflict', 2, 105, 'Tell me about a disagreement over the definition of a business metric. How was it resolved?',
+add('hr', 'Conflict', 2, 105, 'Tell me about a disagreement over what counts as success. How was it resolved?',
   ['definitions|formula|disagreement', 'example|sample|evidence', 'alignment|agreed|consensus', 'document|documented|adoption|result'],
   'Name the two definitions and why the difference mattered. Walk through a sample where they disagreed. Explain how you brought the owners together, agreed on one rule and documented it. Share the effect on future decisions.');
-add('hr', 'Ambiguity', 2, 105, 'Tell me about turning a vague request for a dashboard into a useful deliverable.',
+add('hr', 'Ambiguity', 2, 105, 'Tell me about turning a vague request into a useful result.',
   ['decision|clarified|asked', 'success criteria|metric|goal', 'prototype|mockup|iteration|draft', 'adoption|used|feedback|outcome'],
-  'State the vague request and the decision behind it. Describe how you agreed on a metric and success criteria, tested a prototype and used feedback to refine it. Give a real example of how the final dashboard was used.');
+  'State the vague request and the decision behind it. Describe how you agreed on a metric and success criteria, tested a prototype and used feedback to refine it. Give a real example of how the work was used.');
 add('hr', 'Integrity', 2, 105, 'Tell me about a time your findings challenged what a stakeholder expected. How did you handle it?',
   ['expectation|expected|assumption', 'validation|checked|verified', 'evidence|uncertainty|limitations', 'decision|follow.up|result'],
   'Describe the expectation and the decision at stake. Explain how you checked the data and tested another explanation. Present the evidence and uncertainty respectfully, then share the actual decision or follow-up.');
@@ -186,21 +190,361 @@ add('hr', 'Initiative', 2, 105, 'Describe a repetitive task you improved without
 add('hr', 'Resilience', 2, 105, 'Tell me about a project that went off track. How did you recover and reset expectations?',
   ['blocker|risk|delay', 'ownership|responsible|owned|I took', 'plan|scope|communicated', 'outcome|lesson|learned|delivered'],
   'Explain the original commitment, the blocker and the risk. Identify the part you owned. Describe how you revised the plan, communicated trade-offs and tracked recovery. End with what was delivered and a lesson.');
-add('hr', 'Leadership', 3, 120, 'Describe a time you influenced a team to adopt a data quality standard without formal authority.',
+add('hr', 'Leadership', 3, 120, 'Describe a time you influenced a team to adopt a quality standard without formal authority.',
   ['resistance|concern|pain|objections', 'pilot|prototype|trial', 'buy-in|agreement|champion|support', 'adoption|measure|outcome'],
   'Explain the recurring pain and resistance to change. Describe how you listened to concerns, recruited a champion and ran a small pilot. State how you gained agreement and what evidence showed adoption or remaining gaps.');
 add('hr', 'Decision making', 3, 120, 'Tell me about a high-impact recommendation you made with incomplete data.',
   ['decision|stakes|risk', 'assumptions|uncertainty|gaps', 'scenarios|sensitivity|range|alternatives', 'monitor|follow.up|outcome|result'],
   'Describe the decision, deadline and risk. Separate observations from assumptions and explain how scenarios changed your recommendation. State the safeguards you proposed, what you monitored and the actual outcome.');
-add('hr', 'Mentoring', 3, 120, 'Tell me how you helped someone grow from following instructions to owning an analytical project.',
+add('hr', 'Mentoring', 3, 120, 'Tell me how you helped someone grow from following instructions to owning a project.',
   ['skill gap|goal|baseline', 'coaching|mentored|paired|feedback', 'ownership|delegated|independent', 'progress|outcome|result'],
   'Set the initial skill gap and goal. Explain how you paired on one task, delegated the next decision and gave feedback. Describe how you reduced support as ownership grew and give concrete evidence of progress.');
 add('hr', 'Stakeholder management', 3, 120, 'Describe a time you pushed back on a request that would have produced a misleading report.',
   ['risk|misleading|bias', 'evidence|example|demonstrated', 'alternative|proposed|instead', 'decision|agreed|outcome'],
   'Explain the request and the risk of bias. Describe the example you used to demonstrate the issue and the alternative you proposed to meet the same need. Say what the stakeholder agreed to and the outcome.');
-add('hr', 'Accountability', 3, 120, 'Walk me through a data incident you led from discovery to prevention.',
+add('hr', 'Accountability', 3, 120, 'Walk me through an incident you managed from discovery to prevention.',
   ['impact|severity|scope', 'containment|paused|rollback|stopped', 'communication|updated|notified', 'root cause|prevention|monitoring|postmortem'],
-  'Describe the incident and impact, then your specific responsibility. Explain how you paused publication, notified affected users and verified recovery. End with the root cause, prevention work and evidence that monitoring improved.');
+  'Describe the incident and impact, then your specific responsibility. Explain how you paused the affected work, notified affected users and verified recovery. End with the root cause, prevention work and evidence that monitoring improved.');
+
+// Common behavioural questions. The original sixteen retain their review IDs.
+add('hr','Adaptability',1,90,'Tell me about a time a plan changed at the last minute. How did you adapt?',
+  ['change|changed|unexpected','priority|priorities|urgent','updated|informed|told','outcome|result|finished'],
+  'Explain the unexpected change, which priority you protected and why. Say who you updated, what you did first and how you judged the outcome.');
+add('hr','Inclusion',2,105,'When have you made it easier for someone to contribute to a group?',
+  ['barrier|excluded|quiet','invited|asked|listened','participation|contribution|result'],
+  'Describe the barrier you noticed and how you asked what would help. Explain one adjustment and the difference it made to participation.');
+add('hr','Service',1,90,'Tell me about a time you helped someone who was frustrated.',
+  ['listened|heard|asked','options|choices|solution','followed up|resolved|outcome'],
+  'Explain what the person needed, how you listened and which options you offered. Describe the agreed next step and how you followed up.');
+add('hr','Values',2,105,'When did you have to choose between a faster option and doing something properly?',
+  ['pressure|deadline|urgent','risk|standard|quality','alternative|decision|chose','result|effect|outcome'],
+  'Set out the deadline and the risk of taking a shortcut. Explain the alternative you chose, how you explained the cost and the result.');
+add('hr','Learning',1,90,'Describe an occasion when asking for help changed the outcome of a task.',
+  ['obstacle|stuck|blocked','tried|attempted|tested','asked|consulted|guidance','learned|result|improved'],
+  'Name the obstacle and what you tried independently. Explain whom you asked, why you chose them and how you applied what you learned.');
+add('hr','Delegation',3,120,'Tell me about entrusting an important task to someone else. How did you support them?',
+  ['responsibility|scope|ownership','agreed|expectations|deadline','check.ins|support|coaching','outcome|result|delivered'],
+  'Outline the responsibility, why the person was ready and what you agreed on. Describe check-ins that preserved ownership and the final outcome.');
+add('hr','Collaboration',2,105,'Give an example of working with someone whose approach was very different from yours.',
+  ['difference|different|disagreed','shared goal|objective|agreed','adapted|changed|compromise','outcome|result|achieved'],
+  'Explain the difference without judging either style. Name a shared goal, how you adapted your way of working and the outcome for both people.');
+add('hr','Judgement',3,120,'Tell me about a difficult decision you later reconsidered.',
+  ['assumption|reason|evidence','new information|feedback|changed','revised|adjusted|reversed','effect|result|lesson'],
+  'Describe your original assumption and the new information that challenged it. Explain what you revised, who needed to know and the effect.');
+add('hr','Organisation',1,90,'Tell me about preparing for an important event, shift or deadline.',
+  ['goal|deadline|target','plan|checklist|schedule','contingency|backup|risk','result|outcome|finished'],
+  'Give the deadline, then walk through the checklist you made. Explain a risk you planned for, your backup and how you confirmed the result.');
+add('hr','Trust',3,120,'When have you had to rebuild trust after a commitment was missed?',
+  ['impact|effect|consequence','acknowledged|apologised|apologized|owned','commitment|agreed|plan','evidence|feedback|result'],
+  'Describe the impact you acknowledged and the new commitment you agreed to. Share what you did consistently and the evidence that trust changed.');
+
+// Role-agnostic practice for any occupation.
+add('generic','Priorities',1,75,'Two urgent requests arrive at once. What would you do in the first ten minutes?',
+  ['deadline|timing|urgent','impact|risk|consequence','communicate|update|tell'],
+  'I would confirm each deadline and the impact of delay, handle the higher risk first and update both people on timing.');
+add('generic','Quality',1,75,'How would you check a piece of work before handing it over?',
+  ['requirements|criteria|brief','checklist|review|test','exceptions|risks|limitations'],
+  'I would compare it with the requirements, run a short checklist on common mistakes and flag any exceptions for the next person.');
+add('generic','Problem solving',2,90,'A recurring problem disappears whenever you investigate. What would you try?',
+  ['record|log|document','pattern|conditions|compare','test|reproduce|verify'],
+  'I would record the conditions when it happens, compare them with successful runs and test one suspected factor at a time.');
+add('generic','Handover',1,75,'What information does a colleague need to take over unfinished work?',
+  ['status|progress|completed','risk|blockers?|issues','next step|owner|deadline'],
+  'I would give the goal and current status, highlight the biggest risk and name an owner and deadline for the next step.');
+add('generic','Learning',1,75,'How would you get up to speed on an unfamiliar procedure?',
+  ['guidance|instructions|mentor','practice|practise|try','feedback|check|review'],
+  'I would read the current instructions, observe an experienced colleague, practise in a safe setting and ask for feedback before working independently.');
+add('generic','Judgement',2,90,'A request falls outside your authority. How would you handle it?',
+  ['limits|scope|authority','escalate|supervisor|approval','update|expectations|follow up'],
+  'I would explain my limits, find the person with authority, escalate with the relevant facts and update the requester when I know more.');
+add('generic','Communication',1,75,'How would you explain a complicated process to a beginner?',
+  ['purpose|goal|why','example|analogy|demonstration','understanding|repeat|check'],
+  'I would start with the purpose, show one short example in plain language and check understanding by asking them to try a step.');
+add('generic','Planning',2,90,'What would you clarify before estimating how long an unfamiliar task will take?',
+  ['scope|requirements|deliverable','dependencies|resources|constraints','range|buffer|uncertainty'],
+  'I would confirm scope and dependencies, compare a similar task and give a range that accounts for uncertainty about resources.');
+add('generic','Improvement',2,90,'How would you decide whether to keep a change to a daily routine?',
+  ['baseline|before','trial|pilot|experiment','compare|measure|feedback'],
+  'I would record a baseline for effort and mistakes, run a short trial and compare both measures alongside feedback from the people doing the work.');
+add('generic','Safety',2,90,'You notice a possible hazard just before a deadline. What takes priority?',
+  ['protect|stop|pause','report|notify|escalate','verify|clearance|safe'],
+  'I would pause affected work to protect people, report the concern through the agreed channel and verify clearance before resuming.');
+add('generic','Confidentiality',2,90,'A colleague asks for sensitive information. How do you decide what to share?',
+  ['purpose|need','permission|access|authori[sz]ation','minimum|secure|approved channel'],
+  'I would establish the purpose, check permission and share only the minimum necessary through an approved channel. If unclear, I would ask the owner first.');
+add('generic','Trade-offs',3,105,'How would you respond if the resources for a commitment were cut in half?',
+  ['essential|priorities|scope','trade.off|risk|options','agree|approval|negotiate'],
+  'I would identify essential outcomes, show the risk of cutting each remaining task and agree on a reduced scope or a revised deadline.');
+add('generic','Standards',3,105,'How would you make sure a new standard works for people across several teams?',
+  ['consult|input|listen','pilot|trial|test','monitor|feedback|measure'],
+  'I would consult people doing the work, pilot a draft with two different teams and monitor errors and feedback before wider adoption.');
+add('generic','Decision making',3,105,'How would you choose between two proposals with equally strong supporters?',
+  ['criteria|objective|goal','evidence|test|compare','decision|explain|document'],
+  'I would agree on criteria before comparing the options, test the most uncertain assumption, then document the decision and when to revisit it.');
+add('generic','Continuity',3,105,'A critical process depends on one person. How would you reduce that risk?',
+  ['document|guide|checklist','backup|train|shadow','rehearse|test|verify'],
+  'I would document the key decisions, train a backup through shadowing and rehearse a handover to verify that gaps have been closed.');
+
+add('software','Debugging',1,75,'A feature works locally but fails in production. Where do you start?',
+  ['reproduce|replicate','logs|trace|errors','configuration|environment|versions'],
+  'I would reproduce the failing request with safe inputs, inspect logs around its timestamp and compare configuration and dependency versions across environments.');
+add('software','Testing',1,75,'Which tests would you write for a function that calculates a discount?',
+  ['expected|normal|valid','boundary|threshold|edge','invalid|negative|rounding'],
+  'I would check a normal purchase against an expected total, test each threshold on both sides, and cover negative inputs and currency rounding.');
+add('software','API design',2,90,'A client may retry an order request after a timeout. How do you avoid duplicate orders?',
+  ['idempotency|unique key','transaction|atomic|unique constraint','original|stored response|same result'],
+  'I would accept an idempotency key, use a unique constraint in the order transaction and return the original result for a matching retry.');
+add('software','Performance',2,90,'An endpoint has become slow for a few users. How would you investigate?',
+  ['latency|percentiles|p95','trace|profile|timings','compare|verify|measure'],
+  'I would break down latency by request size and user segment, trace a slow request to isolate the bottleneck and compare tail timings after a targeted change.');
+add('software','Deployment',3,105,'How would you roll out a breaking change to a widely used interface?',
+  ['version|compatibility|compatible','migration|deprecation|transition','monitor|rollback|usage'],
+  'I would introduce a compatible version alongside the old one, publish a migration guide and monitor usage and errors before retiring the old interface.');
+add('software','Reliability',3,105,'What should happen when a nonessential downstream service becomes unreliable?',
+  ['timeout|deadline','circuit breaker|backoff|bounded retries','fallback|degrade|cached'],
+  'I would set a short timeout, use a circuit breaker to limit repeated failures and provide a safe fallback while monitoring recovery.');
+
+add('sales','Discovery',1,75,'How would you open a first conversation with a prospective buyer?',
+  ['research|context|background','open questions|ask|discovery','next step|follow.up|meeting'],
+  'I would research the buyer’s priorities, ask open questions about the current process and agree on a next step only if there is a clear fit.');
+add('sales','Qualification',1,75,'What would make you qualify or disqualify a new lead?',
+  ['need|problem|fit','budget|funding|cost','authority|decision maker|timeline'],
+  'I would confirm a real need, check the available budget and identify the decision maker and timeline. I would nurture a good fit with no current funding.');
+add('sales','Objections',2,90,'A prospect says a competitor is cheaper. How do you respond?',
+  ['clarify|ask|understand','value|outcome|benefit','comparison|compare|evidence'],
+  'I would clarify what the competing quote includes, compare costs on the same terms and show evidence of value tied to the buyer’s stated outcome.');
+add('sales','Pipeline',2,90,'A promising opportunity has gone quiet. What do you do next?',
+  ['review|history|last contact','relevant|value|reason','date|next step|close'],
+  'I would review the last contact, send a relevant update tied to the buyer’s concern and propose a date to reconnect or close the opportunity.');
+add('sales','Forecasting',3,105,'How would you defend your quarterly sales forecast to a sceptical manager?',
+  ['stage|pipeline','conversion|win rate|probability','risk|range|scenario'],
+  'I would show the pipeline by stage, apply historical conversion rates and explain the risk and timing of large deals with a forecast range.');
+add('sales','Negotiation',3,105,'A buyer requests a large discount before signing. How do you protect the deal and margin?',
+  ['constraint|budget|reason','trade.off|volume|term','margin|approval|limits'],
+  'I would ask about the budget constraint, explore a longer term or volume commitment in exchange and check margin and approval limits before offering terms.');
+
+add('support','Troubleshooting',1,75,'A customer says “it stopped working.” What do you ask first?',
+  ['expected|goal|trying','steps|reproduce|when','error|message|screenshot'],
+  'I would ask what they expected, when it last worked and the steps that led to the issue, then request the exact error message without personal details.');
+add('support','De-escalation',1,75,'A customer is upset after repeating their story twice. How would you respond?',
+  ['acknowledge|apologise|apologize','summarise|summarize|recap','update|timeline|next step'],
+  'I would acknowledge their frustration, recap what I can see in the ticket and commit to a specific next step and update time.');
+add('support','Triage',2,90,'How would you prioritise five tickets that all say urgent?',
+  ['impact|affected','severity|workaround|blocked','sla|deadline|response time'],
+  'I would assess impact by affected users and severity by whether work is blocked, check each response time commitment and acknowledge all five tickets.');
+add('support','Escalation',2,90,'What goes into a useful escalation when you cannot resolve a ticket?',
+  ['steps|reproduce','evidence|logs|errors','owner|update|follow.up'],
+  'I would include reproduction steps, sanitised logs and attempted fixes, confirm an owner for the investigation and schedule the next customer update.');
+add('support','Service quality',3,105,'Response times are improving while customer satisfaction falls. How would you investigate?',
+  ['segment|channel|group','resolution|reopened|repeat','feedback|review|sample'],
+  'I would segment tickets by channel and complexity, check reopened cases and resolution times and review feedback for signs that replies are being rushed.');
+add('support','Knowledge base',3,105,'How would you reduce recurring tickets without making it harder to reach an agent?',
+  ['pattern|common|volume','guide|article|self.service','measure|feedback|resolution'],
+  'I would identify a common issue by volume, test a short guide with customers, retain a visible contact option and measure repeat requests and resolution.');
+
+add('marketing','Audience',1,75,'How would you define the audience for a new local service?',
+  ['need|problem|demand','interviews|research|survey','segment|group|persona'],
+  'I would identify the need the service meets, run short interviews with potential customers and choose a reachable segment with a common buying trigger.');
+add('marketing','Content',1,75,'What belongs in a brief for a campaign landing page?',
+  ['audience|reader','benefit|promise|value','action|conversion|sign.up'],
+  'I would describe the audience and their main concern, state one benefit backed by proof and define the desired action and conversion measure.');
+add('marketing','Experimentation',2,90,'How would you test whether a new email subject line works better?',
+  ['random|split','control|constant|same','metric|clicks|conversion'],
+  'I would use a random split, keep the message and send time constant and compare the agreed conversion metric after a planned sample size.');
+add('marketing','Search intent',2,90,'A page attracts search traffic but almost no enquiries. What would you check?',
+  ['intent|queries|keywords','offer|message|relevance','form|friction|tracking'],
+  'I would compare search queries with the offer, check that the message matches visitor intent and test the enquiry form and tracking on mobile.');
+add('marketing','Attribution',3,105,'Two channels claim credit for the same purchases. How do you allocate the next budget?',
+  ['deduplicate|order IDs|overlap','incremental|holdout|lift','margin|profit|cost'],
+  'I would deduplicate purchases using order IDs, estimate incremental lift with a holdout and compare additional margin against cost for each channel.');
+add('marketing','Retention',3,105,'A campaign brings in many first-time buyers who never return. How would you investigate?',
+  ['cohort|segment','repeat|retention','feedback|survey|interviews'],
+  'I would compare repeat purchase rates by acquisition cohort over the same period, then use feedback to separate a poor fit from an onboarding problem.');
+
+add('finance','Reconciliation',1,75,'A bank statement and cash ledger disagree. How would you reconcile them?',
+  ['match|compare','timing|outstanding|deposits in transit','entries|adjustments|document'],
+  'I would match transactions, separate outstanding payments and timing differences from errors, and document supported adjustments for review.');
+add('finance','Payables',1,75,'How would you check an invoice before releasing it for payment?',
+  ['purchase order|order number','receipt|delivery|received','duplicate|approval|authorisation'],
+  'I would match the invoice to the purchase order and receipt, check quantities and prices, rule out a duplicate and confirm payment approval.');
+add('finance','Accruals',2,90,'A service was received this month and will be invoiced next month. How do you handle the close?',
+  ['expense|cost','accrual|liability|accrue','reverse|reconcile|clear'],
+  'I would estimate the expense from the agreement, record an accrual for the current period and reconcile or reverse it when the invoice arrives.');
+add('finance','Variance analysis',2,90,'How would you explain an unexpected rise in operating costs?',
+  ['budget|baseline','price|rate|volume','one.off|recurring|forecast'],
+  'I would check the budget baseline, separate price and volume effects and identify one-off items before revising the forecast for recurring changes.');
+add('finance','Controls',3,105,'How would you reduce the risk of incorrect supplier payment details?',
+  ['independent|separate|segregation','verify|callback|known contact','audit|log|review'],
+  'I would verify changes through a known contact, require independent approval and review an audit log of changes before a payment run.');
+add('finance','Cash flow',3,105,'A profitable business is short of cash. Where would you look first?',
+  ['receivables|collections','inventory|stock','payables|payment terms|capital spending'],
+  'I would reconcile profit to cash, check overdue receivables and inventory growth, then compare payment terms on payables with collection timing.');
+
+add('healthcare','Handover',1,75,'What makes a shift handover safe and useful for the incoming team?',
+  ['situation|status|SBAR','risks|concerns|changes','confirm|read back|questions'],
+  'I would use the agreed handover format to describe current status, recent changes and risks, then confirm who owns each outstanding task.');
+add('healthcare','Patient education',1,75,'How would you check that a patient understands their discharge instructions?',
+  ['plain language|simple|jargon','teach.back|own words|repeat','clarify|questions|understanding'],
+  'I would explain the approved plan in plain language, invite questions and ask for a summary in their own words so I can clarify misunderstandings.');
+add('healthcare','Escalation',2,90,'You notice a change in a patient’s condition during a busy shift. How do you communicate it?',
+  ['observations|changes|assessment','escalate|notify|protocol','document|record|confirm'],
+  'I would follow the local escalation protocol, report the change and relevant observations promptly, confirm the response and document the handover.');
+add('healthcare','Confidentiality',2,90,'A relative asks for a patient update in a busy corridor. What would you do?',
+  ['privacy|private','consent|permission|authorisation','policy|team|supervisor'],
+  'I would protect privacy, check identity and patient consent according to policy, and involve the appropriate care team member in a private discussion.');
+add('healthcare','Team coordination',3,105,'How would you coordinate a shift when staff availability changes unexpectedly?',
+  ['acuity|needs|priority','competence|scope|skills','escalate|supervisor|reassess'],
+  'I would review patient needs, match duties to competence and scope, escalate uncovered risks to the shift lead and reassess the plan as conditions change.');
+add('healthcare','Quality improvement',3,105,'How would you investigate recurring omissions in handover notes?',
+  ['audit|sample|review','workflow|barrier|cause','pilot|measure|recheck'],
+  'I would audit a sample against the agreed standard, ask staff about workflow barriers, pilot a revised prompt and measure omissions again.');
+
+add('teaching','Lesson planning',1,75,'How do you turn a learning objective into a single lesson?',
+  ['objective|goal','activity|practice|model','check|assessment|exit ticket'],
+  'I would define an observable objective, model the skill, plan guided practice and use an exit ticket to check whether pupils could apply it independently.');
+add('teaching','Engagement',1,75,'Only the same few students answer questions. How would you involve the whole class?',
+  ['thinking time|wait time|pause','pairs|small groups|partner','responses|check|participation'],
+  'I would allow thinking time, let pupils rehearse in pairs and collect short written responses to check participation beyond the usual volunteers.');
+add('teaching','Differentiation',2,90,'How would you teach a class with very different levels of prior knowledge?',
+  ['prior knowledge|diagnostic|starting points','scaffolding|support|prompts','extension|challenge|stretch'],
+  'I would use a diagnostic task to identify starting points, offer prompts for those needing support and prepare an extension using the same core idea.');
+add('teaching','Assessment',2,90,'Several students make the same mistake on a quiz. What happens next?',
+  ['misconception|pattern','reteach|model|example','reassess|check|new question'],
+  'I would inspect their reasoning for a shared misconception, reteach with a contrasting example and check transfer with a new question.');
+add('teaching','Family communication',3,105,'How would you handle a difficult conversation with a parent about progress?',
+  ['listen|concerns','evidence|examples|work samples','plan|follow.up|review'],
+  'I would listen to their concerns, share specific work samples and strengths, then agree on a support plan and a date to review progress together.');
+add('teaching','Curriculum',3,105,'How would you evaluate a new unit across several classes?',
+  ['baseline|starting point','common assessment|same criteria|rubric','feedback|adjust|revise'],
+  'I would establish a baseline, compare work using the same criteria and gather teacher and student feedback before deciding what to revise.');
+
+add('design','Discovery',1,75,'How do you find out what people need before sketching a solution?',
+  ['users|participants','observe|interviews|research','patterns|needs|pain points'],
+  'I would recruit relevant users, observe the task and ask about recent experiences. I would group pain points into patterns and verify them with participants.');
+add('design','Wireframing',1,75,'When would you choose a rough wireframe over a polished prototype?',
+  ['layout|flow|structure','feedback|test','iterate|quickly|cost'],
+  'I use a wireframe to test structure and flow early. It invites feedback on the task and lets me iterate quickly before investing in visual detail.');
+add('design','Usability',2,90,'How would you test whether people can complete a new checkout flow?',
+  ['task|scenario','observe|unprompted|without help','completion|errors|success'],
+  'I would give representative participants a realistic task, observe without prompting and record completion, errors and points of hesitation.');
+add('design','Accessibility',2,90,'What would you check before handing a form design to engineering?',
+  ['labels|instructions','keyboard|focus','contrast|errors|colour'],
+  'I would specify persistent labels and clear errors, document keyboard focus order and confirm contrast and cues that work without colour.');
+add('design','Design systems',3,105,'A team needs a variation of a shared component. How do you decide whether to add it?',
+  ['use case|need','reuse|existing|patterns','document|test|maintain'],
+  'I would verify the use case, look for reuse across existing patterns and test the smallest extension. I would document when to choose it and who will maintain it.');
+add('design','Product judgement',3,105,'A redesign increases sign-ups but users struggle later. What would you do?',
+  ['retention|activation|downstream','research|observe|interviews','experiment|test|rollback'],
+  'I would compare downstream activation by cohort, observe where new users struggle and test a clearer entry flow against both sign-ups and retention.');
+
+add('engineering','Requirements',1,75,'What would you clarify before choosing a material for a load-bearing component?',
+  ['loads|forces','environment|corrosion|temperature','standards|safety|specification'],
+  'I would confirm expected loads and the service environment, identify applicable standards and review performance and safety requirements with the responsible engineer.');
+add('engineering','Drawings',1,75,'How would you check that a drawing is ready for fabrication or construction?',
+  ['dimensions|units','tolerances|clearance','revision|approval|sign.off'],
+  'I would verify units and dimensions, check tolerances and interfaces against mating parts and confirm revision and approval status before release.');
+add('engineering','Inspection',2,90,'A measured dimension is outside tolerance. What steps would you take before accepting the work?',
+  ['calibration|measurement|recheck','isolate|hold|quarantine','document|approval|disposition'],
+  'I would hold the affected work, recheck the measurement and calibration, document the deviation and obtain an authorised disposition before release.');
+add('engineering','Failure analysis',2,90,'A component shows unexpected cracking during inspection. How would you approach the investigation?',
+  ['safety|secure|isolate','evidence|history|records','cause|test|analysis'],
+  'I would follow site safety procedures, preserve the evidence and review load and inspection history with qualified colleagues before agreeing on a test plan.');
+add('engineering','Change control',3,105,'A contractor proposes a cheaper substitute material during delivery. How do you assess it?',
+  ['specification|requirements','lifecycle|durability|maintenance','approval|review|traceability'],
+  'I would compare certified properties against the specification, assess durability and maintenance costs and require formal design review and approval for a change.');
+add('engineering','Validation',3,105,'A simulation and a physical test disagree. How do you decide what to investigate first?',
+  ['boundary conditions|assumptions','calibration|instrumentation|measurement','sensitivity|repeat|convergence'],
+  'I would align loads and boundary conditions, verify instrumentation and calibration and use sensitivity checks and repeat tests to isolate the discrepancy.');
+
+add('recruiting','Intake',1,75,'What would you clarify with a hiring manager before posting a vacancy?',
+  ['outcomes|responsibilities','essential|must.have|required','timeline|budget|process'],
+  'I would define the expected outcomes, separate essential skills from trainable preferences and agree on budget, interview process and timeline.');
+add('recruiting','Candidate experience',1,75,'A hiring decision is delayed. How do you keep candidates informed?',
+  ['update|contact','honest|transparent|explain','date|timeline|next step'],
+  'I would contact candidates before the promised date, explain the delay honestly without disclosing internal details and set a date for the next update.');
+add('recruiting','Screening',2,90,'How do you make a first-round screen consistent across candidates?',
+  ['criteria|rubric','same questions|structured|standard','evidence|examples|notes'],
+  'I would agree on job-related criteria, ask the same questions with structured probes and record evidence against the rubric before discussing impressions.');
+add('recruiting','Sourcing',2,90,'A vacancy attracts few qualified applicants. How would you improve sourcing?',
+  ['requirements|job description','channels|outreach|referrals','conversion|measure|qualified'],
+  'I would review the job description for unnecessary requirements, test new outreach channels and measure qualified applicants per channel.');
+add('recruiting','Debrief',3,105,'Two interviewers give very different ratings to the same candidate. How would you run the debrief?',
+  ['independent|individual','evidence|examples','rubric|criteria|calibration'],
+  'I would collect independent notes, ask each person for evidence linked to the rubric and identify whether the gap calls for more information or calibration.');
+add('recruiting','Workforce planning',3,105,'A team needs to hire several people quickly. How do you estimate recruiting capacity?',
+  ['pipeline|funnel','conversion|pass rates','capacity|availability|interview slots'],
+  'I would work back from accepted offers using funnel conversion rates, compare required interview slots with availability and flag capacity gaps early.');
+
+add('project','Kickoff',1,75,'What decisions should come out of a project kickoff?',
+  ['scope|deliverables','owners|roles','milestones|dates|timeline'],
+  'I would confirm scope and success criteria, assign owners for key decisions and agree on milestones, communication and the first review date.');
+add('project','Tracking',1,75,'How would you make a weekly status update useful to a sponsor?',
+  ['progress|milestone','risks|blockers','decision|action|request'],
+  'I would summarise progress against the next milestone, describe risks and their impact and request a specific decision with a deadline.');
+add('project','Dependencies',2,90,'Another team expects to miss a dependency date. How do you protect the schedule?',
+  ['critical path|impact|slack','resequence|alternative|parallel','communicate|update|escalate'],
+  'I would verify the new date, assess impact on the critical path, resequence independent work and update stakeholders on options and remaining risk.');
+add('project','Scope control',2,90,'A sponsor requests a substantial addition mid-project. How do you handle the change?',
+  ['value|benefit','cost|schedule|impact','approval|agree|decision'],
+  'I would clarify the benefit, estimate the impact on cost and schedule and present options for formal approval before updating the plan.');
+add('project','Risk management',3,105,'How would you keep a project risk register useful as delivery approaches?',
+  ['probability|likelihood','impact|severity','owner|trigger|mitigation'],
+  'I would reassess likelihood and impact at each milestone, confirm an owner and a response trigger for major risks and track mitigation actions to closure.');
+add('project','Recovery',3,105,'A project is behind schedule and confidence is slipping. How would you rebuild a credible plan?',
+  ['root cause|blockers|diagnose','capacity|estimate|scope','milestones|checkpoints|progress'],
+  'I would diagnose blockers with the team, estimate remaining scope against actual capacity and agree on short milestones with visible progress checks.');
+
+const templates = [
+  ['Walk me through this part of your resume: “{highlight}”. What did you personally contribute?',
+    ['goal|objective|needed','responsibility|owned|my role','action|steps|I took','result|outcome|impact'],
+    'Explain the goal, your responsibility and one specific action you took. Separate your contribution from the team’s work and describe the result.'],
+  ['How have you used {skill} in a real task, placement or project?',
+    ['task|problem|goal','choice|because|reason','result|outcome|verified'],
+    'Describe a specific task, the reason for your choice and how you applied the skill. Explain how you verified the result.'],
+  ['Which experience best prepares you for the role of {role}?',
+    ['requirement|responsibility|need','example|experience|project','evidence|result|impact'],
+    'Choose one responsibility of the role and give an example of similar work. Explain the result and how that experience transfers.'],
+  ['Your resume mentions “{highlight}”. What was the hardest decision and what options did you consider?',
+    ['constraint|challenge|limit','options|alternatives|trade.off','decision|chose|selected','outcome|result|impact'],
+    'Name the constraint, compare two options and explain your decision. Share the outcome and what you would reconsider today.'],
+  ['How did you learn {skill}, and how do you know when you need help with it?',
+    ['practice|practise|training','feedback|review|test','limits|help|support'],
+    'Describe your training and practice, the feedback that showed progress and the limits that would lead you to seek help.'],
+  ['What would you prioritise during your first 90 days in the role of {role}?',
+    ['learn|listen|understand','priorities|goal|plan','measure|feedback|review'],
+    'First I would learn how the team works, then agree on priorities with my manager, deliver one useful change and review its impact with the team.'],
+  ['Thinking about “{highlight}”, how did you judge whether the work succeeded?',
+    ['baseline|before|starting point','measure|metric|feedback','result|impact|outcome'],
+    'Explain the starting point, the measure or feedback you used and the result. Be specific about what you could and could not verify.'],
+  ['When would you choose a different approach instead of using {skill}?',
+    ['constraint|limit|risk','alternative|option|instead','compare|trade.off|because'],
+    'Identify a constraint that makes the skill a poor fit. Describe an alternative and compare the likely outcomes, risks and effort.'],
+  ['Which gap between your experience and the {role} role would you work on first?',
+    ['gap|skill|experience','plan|practice|training','feedback|progress|check'],
+    'Name a specific gap and its effect on the work. Suggest a realistic practice plan and a way to check progress with feedback.'],
+  ['What would you change if you repeated the work described as “{highlight}”?',
+    ['lesson|learned|feedback','change|adjust|instead','measure|test|check'],
+    'Describe a lesson based on real feedback, one change you would make and how you would test whether it helped.'],
+  ['How would you show a new colleague the most important part of {skill}?',
+    ['goal|purpose|need','example|demonstrate|show','check|practice|feedback'],
+    'Set a practical goal, demonstrate a short example and let the colleague try it. Check their work and give specific feedback.'],
+  ['What would excellent work look like in the {role} role, and where have you demonstrated it?',
+    ['standard|criteria|expectations','example|project|task','outcome|result|evidence'],
+    'Describe a clear standard for the role and give an example from your experience. Close with evidence of the outcome and what it taught you.']
+];
+
+function personalQuestions(title, profile, level) {
+  const {skills=[],highlights=[]} = profile;
+  return templates.flatMap(([prompt,keyPoints,modelAnswer],i) => {
+    const index = Math.floor(i/3);
+    const values = {role:title, skill:skills[index] || skills[0], highlight:highlights[index] || highlights[0]};
+    const field = prompt.match(/\{(\w+)\}/)[1];
+    if (!values[field]) return [];
+    return [{id:'template-'+i, role:'generic', category:field === 'role' ? 'Role fit' : 'Resume',
+      q:prompt.replace('{'+field+'}',()=>values[field]), keyPoints, modelAnswer, timeSec:90,
+      difficulty:level, behavioural:false, personal:true}];
+  });
+}
 
 function pick(pool, level, count) {
   // Prefer the chosen difficulty, then fill longer rounds with nearby levels.
@@ -208,13 +552,42 @@ function pick(pool, level, count) {
     .sort((a,b) => a.rank-b.rank).slice(0,count).map(entry=>entry.item);
 }
 
-export function selectQuestions({role, round, level, count}) {
+export function selectQuestions({role, title, round, level, count}, profile = {}) {
   const hr = questions.filter(q => q.behavioural);
-  const technical = questions.filter(q => !q.behavioural && (role === 'hr' || q.role === role));
-  if (round === 'HR') return pick(hr,level,count);
-  if (round === 'Technical') return pick(technical,level,count);
-  const behaviouralCount = role === 'hr' ? Math.ceil(count * .6) : Math.floor(count * .4);
-  const mix = pick(technical, level, count - behaviouralCount);
-  pick(hr, level, behaviouralCount).forEach((q, i) => mix.splice(2*i + 1, 0, q));
+  if (round === 'HR') {
+    const set = pick(hr,level,count);
+    const [highlight] = profile.highlights ?? [];
+    const [skill] = profile.skills ?? [];
+    const context = highlight ? 'this example from your resume: “'+highlight+'”' : skill ? 'a time you used '+skill : '';
+    if (context) set[0] = {id:'template-star', personal:true, role:'hr', category:'Collaboration',
+      difficulty:level, behavioural:true, timeSec:105,
+      q:'Think about '+context+'. Tell me about a challenge you faced with another person and how you handled it.',
+      keyPoints:['challenge|issue|problem','goal|responsibility|task','listened|asked|agreed','result|outcome|learned'],
+      modelAnswer:'Describe the challenge and your goal, how you listened to the other person and the action you agreed on. Explain the result and what you learned.'};
+    return set;
+  }
+
+  const personal = personalQuestions(title === 'General interview' ? '' : title || packs[role]?.title,profile,level);
+  const generic = questions.filter(q=>q.role === 'generic');
+  if (round === 'Resume deep-dive') {
+    return [...personal, ...pick(generic,level,count)].slice(0,count);
+  }
+
+  const behaviouralCount = round === 'Mixed' ? Math.floor(count * .4) : 0;
+  const slots = count - behaviouralCount;
+  let pool = questions.filter(q=>q.role===role && !q.behavioural && role!=='generic');
+  // Preserve focused practice for the original three specialities within the data pack.
+  if (role==='data' && title) {
+    const track = /data engineer|ETL/i.test(title) ? 'de' : /power bi|bi developer/i.test(title) ? 'bi' :
+      /sql|data analyst/i.test(title) ? 'sql' : '';
+    if (track) pool = pool.filter(q=>q.id.startsWith(track+'-'));
+  }
+  const tailored = pool.length
+    ? personal.filter(q=>q.category==='Resume').slice(0, Math.min(2,slots-1))
+    : personal.slice(0,Math.min(4,slots));
+  const technical = pick(pool,level,slots-tailored.length);
+  const mix = [...technical, ...pick(generic,level,slots-technical.length-tailored.length)];
+  tailored.forEach((q,i)=>mix.splice(i*2,0,q));
+  pick(hr,level,behaviouralCount).forEach((q,i)=>mix.splice(2*i+1,0,q));
   return mix;
 }
