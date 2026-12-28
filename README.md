@@ -146,6 +146,7 @@ InterviewPilot was built in a day with OpenAI Codex (`codex exec`) doing the imp
    - A resume pasted into the job field made the candidate's **name** the job title. Titles are now only taken from lines that read like one, and the resume box opens in the right place.
 
 4. **Change request: stand out from paid tools.** Comparing InterviewPilot with commercial interview coaches showed what candidates still pay for or cannot get at all. [CHANGE-2-UNIQUE.md](CHANGE-2-UNIQUE.md) asked Codex for six features: try again with score change, answer playback, resume-to-job match, a prep kit, Indian-language answers and a practice streak. Codex wrote them test-first. Review then found that its job matcher counted ordinary words such as "Summary" and "Highly" as skills, split "Machine Learning" and listed "BI" next to "Power BI". These were fixed with regression tests.
+5. **Later additions with Claude Code.** After the Codex build, the video interview with body-language feedback, the Learn page of free courses and videos, sessions of up to 1000 questions and interface polish were built with the Claude Code AI assistant, with the same test-first approach and live browser checks.
 
 The result: 91 passing tests, a live site, and an app that a nurse, a teacher or a Power BI developer can each use in under a minute, in their own language.
 
