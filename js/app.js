@@ -423,16 +423,21 @@ const actions = {
   })
 };
 
+// Remember job gaps and resume skills before the setup screen is replaced by another page.
+// Capture phase, so this runs before the setup form's own click and submit handlers.
+function rememberHints() {
+  if (!document.querySelector('#setup #summary')) return;
+  const gaps = [...document.querySelectorAll('#job-match [data-learn]')].map(b=>b.dataset.learn);
+  const skills = (document.querySelector('#summary').textContent.match(/Top skills\s*([^\n]*)/)?.[1] ?? '')
+    .split('·').map(s=>s.trim()).filter(s => s && !/^none/i.test(s));
+  if (gaps.length || skills.length) learnHints = {gaps, skills};
+}
+document.addEventListener('click', rememberHints, true);
+document.addEventListener('submit', rememberHints, true);
+
 document.addEventListener('click', event => {
   const button = event.target.closest('button');
   if (!button || button.disabled) return;
-  // Remember job gaps and resume skills before the setup screen is replaced by another page.
-  if (document.querySelector('#setup #summary')) {
-    const gaps = [...document.querySelectorAll('#job-match [data-learn]')].map(b=>b.dataset.learn);
-    const skills = (document.querySelector('#summary').textContent.match(/Top skills\s*([^\n]*)/)?.[1] ?? '')
-      .split('·').map(s=>s.trim()).filter(s => s && !/^none/i.test(s));
-    if (gaps.length || skills.length) learnHints = {gaps, skills};
-  }
   if (button.dataset.action) actions[button.dataset.action]();
   if (button.dataset.learn !== undefined && !busy()) {
     learnPage(button.dataset.learn, $('#learn-lang')?.value);
