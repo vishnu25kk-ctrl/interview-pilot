@@ -1,4 +1,6 @@
-import {learnFor} from './learn.js';
+import {learnFor, learnTopic, videoLanguageFor} from './learn.js';
+let videoLanguage = 'English';
+export const setVideoLanguage = code => { videoLanguage = videoLanguageFor(code); };
 import {dimensions, round1, wpm} from './scoring.js';
 import {radar} from './charts.js';
 import {escapeHTML as esc, time, icon, dateLabel, downloadMarkdown} from './ui.js';
@@ -49,15 +51,15 @@ export function verdict(r) {
   return 'Good answer. Compare it with the model answer to make it even stronger.';
 }
 // Weak answers get free learning links for the question topic, inline so the interview is not lost.
-function learnBlock(r, language = 'English') {
+function learnBlock(r, language = videoLanguage) {
   if (!r.skipped && r.score >= 7) return '';
-  const topic = r.question.category && !/^(resume|role fit)$/i.test(r.question.category) ? r.question.category : '';
+  const topic = learnTopic(r.question);
   const plan = topic && learnFor(topic, language);
   if (!plan) return '';
   const a = (url, text) => `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(text)}</a>`;
   const free = (plan.courses[0] ?? plan.general[0]);
   return `<p class="learn-inline small"><strong>Learn ${esc(topic)} free:</strong> ${a(free.url, free.title + ' · ' + free.provider)}
-    · ${a(plan.youtube.url, '▶ Full video courses on YouTube')}</p>`;
+    · ${a(plan.youtube.url, '▶ ' + plan.youtube.label)}</p>`;
 }
 function answerHelp(r) {
   return `<div class="correct-answer"><p class="verdict">${esc(verdict(r))}</p>

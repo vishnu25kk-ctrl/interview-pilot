@@ -3,9 +3,9 @@ import {attemptLabel, bestAttempt, countWords, delivery, offlineScore} from './s
 import {answerAudio, canListen, canSpeak, languages, listen, speak} from './speech.js';
 import {loadSettings, saveSettings, loadProgress, saveSession, clearProgress, weakThreshold} from './storage.js';
 import {setup, progress, bindSetup} from './setup.js';
-import {review, report, download} from './report.js';
+import {review, report, download, setVideoLanguage} from './report.js';
 import {escapeHTML as esc, icon, time} from './ui.js';
-import {learnFor, suggestions, videoLanguages, videoLanguageFor} from './learn.js';
+import {learnFor, learnTopic, suggestions, videoLanguages, videoLanguageFor} from './learn.js';
 
 const $ = selector => document.querySelector(selector);
 const main = $('#main');
@@ -13,6 +13,7 @@ const settings = $('#settings');
 const prefs = $('#prefs').elements;
 prefs.language.innerHTML = Object.entries(languages).map(([code,name])=>`<option value="${code}">${esc(name)}</option>`).join('');
 let options = loadSettings();
+setVideoLanguage(options.language);
 let defaults = {level:2, count:8, round:'Mixed'};
 let session, turn, pending, view, confirmation, setupForm, playback;
 const busy = () => ['interview','feedback','loading'].includes(view);
@@ -59,7 +60,7 @@ function historyPage() {
 let learnHints = {gaps:[], skills:[]};
 function learnPage(skill = '', language) {
   if (busy() && view !== 'feedback') return;
-  const weak = [...new Set(loadProgress().queue.map(item=>item.question?.category).filter(Boolean))];
+  const weak = [...new Set(loadProgress().queue.map(item=>item.question && learnTopic(item.question)).filter(Boolean))];
   const chips = suggestions({...learnHints, weak});
   language ??= videoLanguageFor(options.language);
   page('learn', 'Learn for free', 'Free courses and full video lessons for the skills your interview needs.',
@@ -127,6 +128,7 @@ $('#prefs').addEventListener('submit', event => {
   try { saveSettings(updated); }
   catch { $('#settings-error').textContent = 'Browser storage is unavailable. Enable it to save settings.'; return; }
   options = updated;
+  setVideoLanguage(options.language);
   settings.close();
   if (session) session.offline = false;
   header();
@@ -424,11 +426,15 @@ const actions = {
 document.addEventListener('click', event => {
   const button = event.target.closest('button');
   if (!button || button.disabled) return;
+  // Remember job gaps and resume skills before the setup screen is replaced by another page.
+  if (document.querySelector('#setup #summary')) {
+    const gaps = [...document.querySelectorAll('#job-match [data-learn]')].map(b=>b.dataset.learn);
+    const skills = (document.querySelector('#summary').textContent.match(/Top skills\s*([^\n]*)/)?.[1] ?? '')
+      .split('·').map(s=>s.trim()).filter(s => s && !/^none/i.test(s));
+    if (gaps.length || skills.length) learnHints = {gaps, skills};
+  }
   if (button.dataset.action) actions[button.dataset.action]();
   if (button.dataset.learn !== undefined && !busy()) {
-    if (view === 'practice') learnHints = {
-      gaps:[...document.querySelectorAll('#job-match [data-learn]')].map(b=>b.dataset.learn),
-      skills:(document.querySelector('#summary')?.textContent.match(/Top skills\s*(.*)/)?.[1] ?? '').split('·').map(s=>s.trim())};
     learnPage(button.dataset.learn, $('#learn-lang')?.value);
   }
   if (button.dataset.toggle !== undefined) {

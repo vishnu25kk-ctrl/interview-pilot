@@ -55,3 +55,17 @@ test('new skill areas have curated free courses', () => {
   for (const skill of ['Tableau','Linux','Cybersecurity','Data engineering','Spark','MongoDB','Flutter','Nursing','Spoken English','Digital marketing','C++'])
     assert.ok(learnFor(skill).courses.length >= 1, skill);
 });
+
+test('weak answers learn the real skill, not the question category', async () => {
+  const {learnTopic} = await import('../js/learn.js');
+  assert.equal(learnTopic({category:'Job match', skill:'Tableau'}), 'Tableau');
+  assert.equal(learnTopic({category:'Job match'}), '');
+  assert.equal(learnTopic({category:'Resume'}), '');
+  assert.equal(learnTopic({category:'Values', role:'hr', behavioural:true}), 'Interview skills');
+  assert.equal(learnTopic({category:'Variance analysis', role:'finance'}), 'Variance analysis');
+  const {selectQuestions} = await import('../data/questions.js');
+  const qs = selectQuestions({role:'data', title:'Data Analyst', round:'Mixed', level:2, count:6, gaps:['Tableau']},
+    {skills:['SQL'], highlights:[], gaps:['Tableau']});
+  const gap = qs.find(q => q.category === 'Job match');
+  if (gap) assert.equal(gap.skill, 'Tableau');
+});

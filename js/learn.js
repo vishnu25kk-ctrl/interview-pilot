@@ -243,6 +243,15 @@ export function learnFor(rawSkill, rawLanguage = 'English') {
   };
 }
 
+// The thing to study after a weak answer: the job skill or resume skill the question is about,
+// interview skills for behavioural questions, otherwise the technical category.
+export function learnTopic(question = {}) {
+  if (question.skill) return String(question.skill);
+  if (/^(resume|role fit|job match)$/i.test(question.category ?? '')) return '';
+  if (question.behavioural || question.role === 'hr') return 'Interview skills';
+  return question.category ?? '';
+}
+
 // Suggested skills: job gaps first, then weak practice topics, then resume skills.
 export function suggestions({gaps = [], weak = [], skills = []} = {}) {
   const seen = new Set();

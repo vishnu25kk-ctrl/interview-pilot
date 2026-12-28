@@ -585,6 +585,7 @@ function personalQuestions(title, profile, level) {
     if (!values[field]) return [];
     return [{id:'template-'+i, role:'generic', category:field === 'role' ? 'Role fit' : 'Resume',
       q:prompt.replace('{'+field+'}',()=>values[field]), keyPoints, tip, timeSec:90,
+      ...(field === 'skill' && values.skill ? {skill:values.skill} : {}),
       pointLabels:keyPoints.map(p => FRIENDLY[p.split('|')[0]] ?? p.split('|')[0]),
       modelAnswer:(field === 'skill' && i === 1 && skillSample(values.skill)) || sample.replace(/\{(\w+)\}/g,(_,k)=>k === 'action' ? '[the action you took]' : values[k] || 'it'),
       difficulty:level, behavioural:false, personal:true}];
@@ -593,7 +594,7 @@ function personalQuestions(title, profile, level) {
 
 function gapQuestions(gaps, level) {
   return gaps.map((gap,i)=>({
-    id:'gap-'+i, role:'generic', category:'Job match', difficulty:level, personal:true, behavioural:false, timeSec:90,
+    id:'gap-'+i, role:'generic', category:'Job match', skill:gap, difficulty:level, personal:true, behavioural:false, timeSec:90,
     q:`The job asks for ${gap}. How would you get up to speed with it, and what related experience can you show?`,
     keyPoints:['experience|related|similar|transferable|project', 'practice|practise|training|guide|course|tutorial',
       'feedback|review|check|compare|test'],
