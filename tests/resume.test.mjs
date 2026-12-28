@@ -171,3 +171,12 @@ test('AI recognises a job heading outside the packs but rejects echoed Markdown 
   await assert.rejects(detect('# Mira Vale\nRegistered Nurse'),/unusable/);
   await assert.rejects(detect('Mira Vale — Registered Nurse\nTriage'),/unusable/);
 });
+
+test('a resume pasted into the job field never turns the candidate name into the role', async () => {
+  const { localProfile } = await import('../js/roles.js');
+  const nurse = 'Priya Sharma\nRegistered Nurse\n6 years of experience in emergency and ICU nursing.\nSkills: patient care, triage, wound care';
+  assert.equal(localProfile('', nurse).targetRole, 'Registered Nurse');
+  assert.equal(localProfile(nurse, '').targetRole, 'Registered Nurse');
+  assert.equal(localProfile(nurse, 'Product Designer').targetRole, 'Product Designer');
+  assert.equal(localProfile(nurse, 'Senior Data Analyst\nWe are hiring an analyst to own dashboards.').targetRole, 'Senior Data Analyst');
+});

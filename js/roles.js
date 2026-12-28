@@ -117,7 +117,10 @@ export function localProfile(resume, job = '') {
   const candidate = detect(resume), target = detect(job);
   const first = job.trim().split('\n')[0].replace(/^(?:target )?(?:job )?(?:title|role|position)\s*:\s*/i,'').trim();
   const shortTitle = first && first.length <= 70 && first.split(/\s+/).length <= 7 &&
-    /^[\p{L}][\p{L}\d /&+#().-]*$/u.test(first) && !/[.!?]$|\b(?:we|our|you|seeking|looking|must|experience|required|years?|skills|will)\b/i.test(first);
+    /^[\p{L}][\p{L}\d /&+#().-]*$/u.test(first) && !/[.!?]$|\b(?:we|our|you|seeking|looking|must|experience|required|years?|skills|will)\b/i.test(first) &&
+    // A single-line entry is taken at its word. In multi-line text the first line is
+    // only a title if it reads like one, so a pasted resume's name never becomes the role.
+    (!job.trim().includes('\n') || isRoleHeading(first) || detect(first).role !== 'other');
   const heading = resumeHeading(resume);
   const targetRole = (shortTitle ? first : target.title) || (isRoleHeading(heading) ? heading : candidate.title);
   const tenure = resume.match(/\b(\d{1,2}(?:\.\d+)?)\s*\+?\s*(?:years?|yrs?)\b/i);

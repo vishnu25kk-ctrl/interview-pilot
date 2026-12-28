@@ -29,15 +29,15 @@ export function setup({level,count,round}) {
           <button type="button" class="link" id="paste" aria-expanded="false" aria-controls="resume-box">${icon('file')}Paste resume text</button>
           <button type="button" class="link" id="sample">Try a sample</button>
         </div>
+        <div id="resume-box" hidden>
+      <label for="resume">Resume text</label>
+      <textarea id="resume" name="resume" rows="5" spellcheck="false" placeholder="Paste your skills, projects and experience here…"></textarea>
+        </div>
       </div>
       <div class="job-box">
         <label for="job">Job description or target job title <span class="tag">Optional</span></label>
         <textarea id="job" name="job" rows="3" spellcheck="false" placeholder="e.g. Product Designer, or paste the job description"></textarea>
       </div>
-    </div>
-    <div id="resume-box" hidden>
-      <label for="resume">Resume text</label>
-      <textarea id="resume" name="resume" rows="5" spellcheck="false" placeholder="Paste your skills, projects and experience here…"></textarea>
     </div>
     <p id="upload-note" class="small muted">${icon('lock')}<span></span></p>
     <p id="file-error" role="alert"></p>
