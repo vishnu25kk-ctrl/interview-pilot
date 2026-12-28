@@ -310,6 +310,7 @@ function startTimer(current) {
   const limit = current.question.timeSec;
   current.started = performance.now();
   current.interval = setInterval(() => {
+    if (turn !== current) { clearInterval(current.interval); return; }
     const remaining = Math.max(0,limit - Math.floor((performance.now()-current.started)/1000));
     $('#remaining').textContent = time(remaining);
     $('progress').value = remaining;
@@ -536,7 +537,14 @@ main.addEventListener('change',event=>{
   } else if (input.id === 'video') {
     session.video = input.checked;
     if (!input.checked) closeCamera();
-    if (turn && turn.started === null && !turn.mic) { turn.stopReading?.(); ask(); }
+    if (turn && turn.started === null && !turn.mic) {
+      // Retire this turn first, so its reading callback cannot start a timer for a page that is gone.
+      const old = turn;
+      turn = null;
+      clearInterval(old.interval);
+      old.stopReading?.();
+      ask();
+    }
     else if (input.checked) {
       announce('Video interview starts with the next question.');
       $('#mic-notice').textContent = 'Video interview starts with the next question.';
