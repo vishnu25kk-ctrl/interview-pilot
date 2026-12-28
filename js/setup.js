@@ -1,9 +1,11 @@
-import {icon, escapeHTML as esc, dateLabel} from './ui.js';
+import {icon, escapeHTML as esc, dateLabel, downloadMarkdown} from './ui.js';
 import {trend} from './charts.js';
-import {loadProgress} from './storage.js';
+import {loadProgress, practiceLine} from './storage.js';
 import {readResume} from './resume.js';
 import {localProfile, levelFor, packFor, packs} from './roles.js';
-import {detectProfile} from './ai.js';
+import {jobMatch} from './match.js';
+import {detectProfile, tailor} from './ai.js';
+import {pitch, improvePitch, interviewerQuestions, studySheet, studyMarkdown} from './prep.js';
 import {selectQuestions} from '../data/questions.js';
 
 const levels = ['Fresher','2–5 yrs','5+ yrs'];
@@ -48,6 +50,7 @@ export function setup({level,count,round}) {
       <div><label for="title">Target role</label>
         <input type="text" name="title" id="title" maxlength="80" placeholder="Type a role" spellcheck="false"></div>
       <div id="summary" aria-live="polite"></div>
+      <section id="job-match" aria-live="polite" hidden></section>
     </div>
     <div id="analysis" role="status"><span></span><button id="local" type="button" class="link" hidden>Use local preview</button></div>
     <div class="selectors">
@@ -67,9 +70,22 @@ export function setup({level,count,round}) {
     ${segments('Round type','round',Object.keys(rounds),round)}
     <div class="form-footer">
       <div class="meta">${icon('clock')}<span id="duration"></span><span class="dot"></span>${icon('mic')}Voice or text</div>
-      <button class="primary start">Start interview ${icon('arrow')}</button>
+      <div class="actions"><button type="button" id="prep" class="secondary" aria-expanded="false" aria-controls="kit" disabled>Prep kit</button>
+      <button class="primary start">Start interview ${icon('arrow')}</button></div>
     </div>
-  </form>${progress(false)}`;
+  </form>
+  <section class="panel" id="kit" aria-labelledby="kit-title" hidden></section>${progress(false)}`;
+}
+
+function renderSheet(container, title, questions) {
+  const sheet = studySheet(questions);
+  container.innerHTML = `<div class="row"><h3>Study sheet · ${sheet.length} questions</h3>
+    <div class="actions no-print"><button class="secondary" id="save-sheet">${icon('download')}Download</button>
+    <button class="secondary" data-action="print">${icon('print')}Print</button></div></div>
+    ${sheet.map((item,i)=>`<article><h3>${i+1}. ${esc(item.q)}</h3>
+      <p><b>Correct answer</b> ${esc(item.modelAnswer)}</p>
+      <p class="muted"><b>How to answer</b> ${esc(item.tip)}</p></article>`).join('')}`;
+  container.querySelector('#save-sheet').onclick = ()=>downloadMarkdown(studyMarkdown(title,sheet),'InterviewPilot-study-sheet');
 }
 
 // Keep the resume and inferred profile scoped to this instance of the setup form.
@@ -78,18 +94,88 @@ export function bindSetup(form, options, start) {
   const {role,experience,count,round,resume,job} = form.elements;
   const title = find('#title'), file = find('#resume-file'), zone = find('#dropzone');
   const status = find('#analysis span'), local = find('#local'), error = find('#file-error');
+  const prep = find('#prep'), kit = form.nextElementSibling;
   let profile, config, questions, request, upload, editedTitle = false, editedLevel = false;
-  let failure, analysing, sampleJob = false;
+  let failure, analysing, plan, sampleJob = false;
   const initialLevel = experience.value;
   const hasText = ()=>Boolean(resume.value.trim() || job.value.trim());
 
+  function closeKit() {
+    kit.hidden = true;
+    prep.setAttribute('aria-expanded','false');
+  }
+
+  function resetKit() {
+    plan?.controller.abort();
+    plan = null;
+    kit.replaceChildren();
+    closeKit();
+  }
+
+  function prepareKit() {
+    const controller = new AbortController();
+    const current = plan = {controller, questions, failure};
+    const ai = options.key && !failure;
+    kit.innerHTML = `<div class="row"><h2 id="kit-title" tabindex="-1">Prep kit · ${esc(config.title)}</h2>
+      <button class="link no-print" id="close-kit">Close</button></div>
+      <section><h3>Tell me about yourself</h3>
+        <p id="pitch" class="verbatim">${esc(pitch({...profile,targetRole:config.title}))}</p>
+        <p class="small muted" role="status" id="pitch-note">Replace the [brackets] with your details.</p></section>
+      <section><h3>Questions to ask the interviewer</h3>
+        <ol>${interviewerQuestions(config.role).map(q=>`<li>${esc(q)}</li>`).join('')}</ol></section>
+      <section id="sheet" aria-live="polite"></section>`;
+    kit.querySelector('#close-kit').onclick = ()=>{closeKit(); prep.focus();};
+    const sheet = kit.querySelector('#sheet');
+    const render = ()=>renderSheet(sheet,config.title,current.questions);
+    if (!ai) { render(); return; }
+
+    const opts = {...options, signal:controller.signal};
+    const note = kit.querySelector('#pitch-note');
+    note.textContent = 'Refining your pitch…';
+    improvePitch(config.title,resume.value.trim(),opts).then(text=>{
+      if (opts.signal.aborted) return;
+      kit.querySelector('#pitch').textContent = text;
+      note.textContent = 'AI pitch · Check the facts and fill in the [brackets].';
+    }).catch(()=>{ note.textContent = 'Using the offline pitch. Fill in the [brackets].'; });
+
+    // Keep the exact list the candidate studies, including a fallback after a failed request.
+    sheet.innerHTML = '<p>Preparing your study sheet…</p><button class="link" id="local-sheet">Use built-in questions now</button>';
+    sheet.querySelector('button').onclick = ()=>{
+      controller.abort();
+      current.ready = null;
+      render();
+    };
+    current.ready = tailor(config,resume.value.trim(),job.value.trim(),opts).then(list=>{
+      if (!opts.signal.aborted) current.questions = list;
+    }).catch(err=>{
+      if (opts.signal.aborted) return;
+      current.failure = err;
+      status.textContent = err.message + ' Using built-in questions.';
+    }).finally(()=>{ if (!opts.signal.aborted) render(); });
+  }
+
+  prep.onclick = async ()=>{
+    if (!kit.hidden) { closeKit(); return; }
+    if (upload || !form.reportValidity()) return;
+    const pending = analyse();
+    await pending;
+    if (!form.isConnected || pending !== analysing || prep.disabled || upload) return;
+    if (!plan) prepareKit();
+    prep.setAttribute('aria-expanded','true');
+    kit.hidden = false;
+    kit.querySelector('h2').focus();
+    kit.scrollIntoView({block:'start'});
+  };
+
   function refresh() {
+    resetKit();
     const manual = packs[role.value];
     const chosen = title.value.trim();
+    prep.disabled = !chosen || Boolean(upload);
     const pack = manual ? role.value : packFor(chosen);
     const level = levels.indexOf(experience.value)+1;
     config = {role:pack, title:chosen || 'General interview', level, experience:experience.value,
-      count:clampCount(count.value),round:round.value};
+      count:clampCount(count.value),round:round.value,gaps:profile.gaps};
     questions = selectQuestions(config, profile);
     form.querySelectorAll('[data-count]').forEach(chip=>chip.setAttribute('aria-pressed', String(Number(chip.dataset.count) === config.count)));
     const note = find('#count-note');
@@ -104,6 +190,16 @@ export function bindSetup(form, options, start) {
 
   function preview(next) {
     profile = next;
+    const block = find('#job-match');
+    block.hidden = !resume.value.trim() || !job.value.trim();
+    profile.gaps = [];
+    if (!block.hidden) {
+      const {percent,matched,missing} = jobMatch(resume.value,job.value);
+      profile.gaps = missing;
+      block.innerHTML = `<h3>Job match · ${percent}%</h3>
+        <p><b>Matched skills</b> ${esc(matched.join(' · ') || 'None detected')}</p>
+        <p><b>Missing skills</b> ${esc(missing.join(' · ') || 'None detected')}</p>`;
+    }
     if (!editedTitle) title.value = packs[role.value]?.label || (role.value === 'auto' ? profile.targetRole : '');
     if (!editedLevel) experience.value = levels[profile.level-1] || initialLevel;
     const years = profile.years;
@@ -160,6 +256,8 @@ export function bindSetup(form, options, start) {
   async function uploadResume(selected) {
     if (!selected) return;
     const current = upload = selected;
+    resetKit();
+    prep.disabled = true;
     request?.abort();
     fileStatus('Reading file…');
     error.textContent = '';
@@ -185,6 +283,7 @@ export function bindSetup(form, options, start) {
       if (upload === current) {
         upload = null;
         find('.start').disabled = false;
+        prep.disabled = !title.value.trim();
       }
     }
   }
@@ -275,19 +374,25 @@ export function bindSetup(form, options, start) {
     const pending = analyse();
     await pending;
     if (!form.isConnected || pending !== analysing || upload || !form.reportValidity()) return;
-    start(config,questions,resume.value.trim(),job.value.trim(),failure);
+    const current = plan;
+    await current?.ready;
+    if (!form.isConnected || current !== plan || upload) return;
+    start(config,current?.questions ?? questions,resume.value.trim(),job.value.trim(),current?.failure ?? failure,Boolean(current));
   };
   updateOptions(options);
-  return {updateOptions,dispose:()=>request?.abort()};
+  return {updateOptions,dispose:()=>{ request?.abort(); plan?.controller.abort(); }};
 }
 
 export function progress(full = true) {
-  const {history,queue} = loadProgress();
+  const saved = loadProgress();
+  const {history,queue} = saved;
+  const line = `<p class="small muted streak">${esc(practiceLine(saved))}</p>`;
   const due = queue.filter(item=>item.due <= Date.now()).length;
   if (!history.length && !queue.length) return full ? `<div class="panel empty">${icon('history')}<h2>No interviews yet</h2>
     <p>Finish a session to see your scores and review questions here.</p>
-    <button class="primary" data-action="home">Set up an interview ${icon('arrow')}</button></div>` : '';
+    <button class="primary" data-action="home">Set up an interview ${icon('arrow')}</button>${line}</div>` : line;
   return `<section class="panel progress">
+    ${line}
     <div class="progress-row"><div><h2>Your progress</h2><p class="muted">Last ${Math.min(12,history.length)} session${history.length===1?'':'s'} · Latest score ${history[0]?.score ?? '—'}/10</p></div>
     ${trend(history)}
     ${full ? '' : '<button data-action="history" class="link">View history '+icon('arrow')+'</button>'}</div>

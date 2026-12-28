@@ -1,6 +1,7 @@
 import {packFor, resumeHeading, isRoleHeading} from './roles.js';
 import { dimensions, labels, round1 } from './scoring.js';
 import { loadSettings } from './storage.js';
+import {nonEnglish} from './speech.js';
 
 export function parseJSON(text) {
   const fenced = text.match(/```(?:json)?\s*([\s\S]*?)\s*```/i);
@@ -159,10 +160,11 @@ async function tailorBatch(config, resume, job, options, asked) {
 Generate exactly ${config.count} distinct ${config.round} questions for the confirmed role at experience level ${config.experience}.
 ${instruction} Prioritise the confirmed role. Connect questions to the candidate’s own projects and skills
 and to the job requirements where available. Never assume experience or invent facts about the candidate.
+${config.gaps?.length && !asked.length ? 'Ask at least one question about a skill gap from gaps, how the candidate would learn it and relevant experience. Respect the selected round.' : ''}
 For behavioural questions set behavioural to true and use a STAR outline as the reference.
 Return JSON {"questions":[${schema}]} with 3-5 assessable key points per question.
 ${asked.length ? 'Do not repeat or rephrase any question in alreadyAsked; cover new topics, skills and situations.' : ''}
-Data: ${JSON.stringify({confirmedRole:config.title, resume, job, ...(asked.length && {alreadyAsked:asked.slice(-120)})})}`;
+Data: ${JSON.stringify({confirmedRole:config.title, resume, job, gaps:config.gaps ?? [], ...(asked.length && {alreadyAsked:asked.slice(-120)})})}`;
   return validateQuestions(await complete(prompt, {...options, json:true}), config.count, config);
 }
 
@@ -178,7 +180,9 @@ function addsClaim(rewrite, answer, reference) {
 }
 
 export async function assess(question, answer, followUp, options) {
+  const language = nonEnglish(options?.language);
   const prompt = `You are a fair interview coach. ${boundaries}
+${language ? `The answer may be in ${language}. Judge it on meaning. Write both better and ideal in simple English.` : ''}
 Return only JSON {"score":0,"scores":{"Accuracy":0,"Depth":0,"Structure":0,"Communication":0},"covered":[0],"better":"improved answer","ideal":"model answer"}.
 Rate each dimension and overall from 0 to 10. Covered is an array of zero-based indices of actually addressed key points.
 ${question.behavioural ? 'For Structure evaluate Situation, Task, Action, Result (STAR).' : 'Look for a direct explanation, reasons and examples.'}

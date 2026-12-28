@@ -1,6 +1,6 @@
 import {dimensions, round1, wpm} from './scoring.js';
 import {radar} from './charts.js';
-import {escapeHTML as esc, time, icon, dateLabel} from './ui.js';
+import {escapeHTML as esc, time, icon, dateLabel, downloadMarkdown} from './ui.js';
 import {weakThreshold} from './storage.js';
 
 function coaching(results, scores, stats) {
@@ -41,6 +41,7 @@ function dimensionsList(scores) {
 export const correctAnswer = r => r.ideal || r.question.modelAnswer;
 const rewritten = r => r.mode === 'AI' && !r.referenceOnly && r.better && r.better !== correctAnswer(r);
 export function verdict(r) {
+  if (r.note) return r.note;
   if (r.skipped) return 'You skipped this question. Here is how to answer it.';
   if (!r.covered.length || r.scores.Accuracy < 2) return 'Your answer did not cover what the question asks. Study the correct answer below.';
   if (r.score < 7) return `Partly right. You covered ${r.covered.length} of ${r.covered.length + r.missed.length} key points. Add what you missed: ${r.missed.join(', ').toLowerCase() || 'more detail'}.`;
@@ -78,7 +79,7 @@ export function report(session) {
     <section><h2>Question breakdown</h2><p class="muted">Expand a question to review its feedback.</p>
     <table><thead><tr><th scope="col">Question</th><th scope="col">Time</th><th scope="col">Score</th></tr></thead>
     <tbody>${results.map((r,i)=>`<tr><th scope="row"><button data-toggle="${i}" aria-expanded="false" aria-controls="detail-${i}">
-      ${icon('down')}${i+1}. ${esc(r.question.q)}</button></th><td>${time(r.delivery.seconds)}</td>
+      ${icon('down')}<span>${i+1}. ${esc(r.question.q)}${r.attempts > 1 ? `<small class="attempts">Best of ${r.attempts} attempts</small>` : ''}</span></button></th><td>${time(r.delivery.seconds)}</td>
       <td><b>${r.score}/10</b><small>${r.skipped ? 'Skipped' : r.mode}</small></td></tr>
       <tr class="detail" id="detail-${i}" hidden><td colspan="3">
         ${r.answer ? `<div class="print-answer"><h3>Your answer</h3><p class="verbatim">${esc(r.answer)}</p></div>` : ''}
@@ -101,7 +102,8 @@ export function markdown(session) {
     '## Overall score — '+s.score+'/10', scoreText(s.scores), deliveryText(s),
     '## Top 3 things to fix', s.fixes.map((f,i)=> (i+1)+'. '+f).join('\n'),
     '## Strongest answer', s.strongest ? quote(s.strongest.question.q+'\n'+s.strongest.answer) : 'No answers submitted.',
-    ...session.results.flatMap((r,i)=>['## Question '+(i+1)+' — '+r.score+'/10 · '+(r.skipped?'Skipped':r.mode),
+    ...session.results.flatMap((r,i)=>['## Question '+(i+1)+' — '+r.score+'/10 · '+(r.skipped?'Skipped':r.mode)
+      +(r.attempts > 1 ? ' · Best of '+r.attempts+' attempts' : ''),
       quote(r.question.q),scoreText(r.scores),deliveryText(r.delivery),'### Your answer',quote(r.answer||'Skipped'),
       '**Covered** — '+(r.covered.join(', ')||'None'),'**Missed** — '+(r.missed.join(', ')||'None'),
       verdict(r),'### Correct answer',quote(correctAnswer(r)),
@@ -109,10 +111,5 @@ export function markdown(session) {
 }
 
 export function download(session) {
-  const url = URL.createObjectURL(new Blob([markdown(session)], {type:'text/markdown;charset=utf-8'}));
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = 'InterviewPilot-'+new Date(session.date).toISOString().slice(0,10)+'.md';
-  link.click();
-  setTimeout(()=>URL.revokeObjectURL(url),1000);
+  downloadMarkdown(markdown(session),'InterviewPilot-'+new Date(session.date).toISOString().slice(0,10));
 }

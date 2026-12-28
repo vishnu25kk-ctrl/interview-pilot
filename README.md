@@ -25,6 +25,14 @@ Most people walk into interviews without ever hearing a real question out loud. 
 - **Feels like a real interview:** questions are read aloud, you answer by voice or text against a timer, hands-free mode submits after a pause, and the AI asks one follow-up when an answer is shallow.
 - **Coaching, not just a score:** accuracy, depth, structure (STAR) and communication, covered and missed points, a "say it better" rewrite that never invents experience, plus filler words and speaking pace.
 - **Gets you better over time:** a report with a radar chart and the top three fixes, Markdown and PDF export, history, and spaced repetition for weak questions.
+- **Shows the correct answer:** every question ends with a verdict, a full correct answer and a how-to-answer tip, so a wrong answer still teaches you something.
+- **Try again:** re-answer the same question straight away and see your improvement ("Attempt 2 · 7.7/10, +7.4"). The report keeps your best attempt.
+- **Listen to your answer:** voice answers are recorded in memory only, so you can hear yourself, then they are discarded. Nothing is saved or uploaded.
+- **Job match:** paste a job description to see a match score, the skills you already show and the ones you are missing, then get questions on those gaps.
+- **Prep kit:** a "Tell me about yourself" pitch built from your resume, five smart questions to ask the interviewer for your field, and a printable study sheet of every question with its correct answer.
+- **Answer in your language:** speak in English (India, US or UK), Hindi, Tamil, Telugu, Kannada, Malayalam, Marathi or Bengali. With a Gemini key the answer is judged on meaning and feedback comes back in simple English.
+- **Any number of questions:** type 1 to 200. With a key, large sets are generated in batches with no repeats.
+- **Practice streak:** "🔥 3-day practice streak · 12 sessions · best score 7.4" keeps you coming back.
 
 ## Run locally
 
@@ -135,7 +143,9 @@ InterviewPilot was built in a day with OpenAI Codex (`codex exec`) doing the imp
    - The offline rubric only matched exact phrases, so a partly right answer scored 0. It now matches word variants and gives partial credit.
    - A resume pasted into the job field made the candidate's **name** the job title. Titles are now only taken from lines that read like one, and the resume box opens in the right place.
 
-The result: 40 passing tests, a live site, and an app that a nurse, a teacher or a Power BI developer can each use in under a minute.
+4. **Change request: stand out from paid tools.** Comparing InterviewPilot with commercial interview coaches showed what candidates still pay for or cannot get at all. [CHANGE-2-UNIQUE.md](CHANGE-2-UNIQUE.md) asked Codex for six features: try again with score change, answer playback, resume-to-job match, a prep kit, Indian-language answers and a practice streak. Codex wrote them test-first. Review then found that its job matcher counted ordinary words such as "Summary" and "Highly" as skills, split "Machine Learning" and listed "BI" next to "Power BI". These were fixed with regression tests.
+
+The result: 68 passing tests, a live site, and an app that a nurse, a teacher or a Power BI developer can each use in under a minute, in their own language.
 
 ## Roadmap
 

@@ -1,6 +1,20 @@
+import {nonEnglish} from './speech.js';
+
 export const dimensions = ['Accuracy', 'Depth', 'Structure', 'Communication'];
 export const round1 = n => Math.round(n * 10) / 10;
-export const countWords = text => text.match(/[\p{L}\p{N}]+(?:[-'’][\p{L}\p{N}]+)*/gu)?.length ?? 0;
+
+export function bestAttempt(previous, current) {
+  const best = previous && (previous.score > current.score || current.skipped) ? previous : current;
+  return {...best, attempts:(previous?.attempts ?? 0)+1, firstScore:previous?.firstScore ?? current.score};
+}
+
+export function attemptLabel(best, current) {
+  if (best.attempts === 1) return '';
+  const change = round1(current.score - best.firstScore);
+  return `Attempt ${best.attempts} · ${current.score.toFixed(1)}/10 (${change > 0 ? '+' : ''}${change.toFixed(1)} since attempt 1)`;
+}
+
+export const countWords = text => text.match(/[\p{L}\p{N}][\p{L}\p{N}\p{M}]*(?:[-'’][\p{L}\p{N}\p{M}]+)*/gu)?.length ?? 0;
 export const countFillers = text => text.match(/\b(?:um+|uh+|like|basically|actually|you\s+know|so)\b/gi)?.length ?? 0;
 export const wpm = (words, seconds) => seconds > 0 ? Math.round(words * 60 / seconds) : 0;
 
@@ -66,7 +80,7 @@ const star = [
   /\b(result|outcome|learned|learnt|reduced|saved|improved|increased|fell|delivered|resolved|finally)\b|\d+%/i
 ];
 
-export function offlineScore(question, raw) {
+export function offlineScore(question, raw, language) {
   const text = normalizeSpeech(raw);
   const words = countWords(text);
   const covered = [], missed = [];
@@ -94,5 +108,7 @@ export function offlineScore(question, raw) {
     Communication: words ? round1(Math.max(0, Math.min(10, words * .8) - 35 * countFillers(text) / words)) : 0
   };
   const score = round1(.45 * scores.Accuracy + .25 * scores.Depth + .15 * scores.Structure + .15 * scores.Communication);
-  return { score, scores, covered, missed, better: question.modelAnswer, mode:'Offline' };
+  const name = nonEnglish(language);
+  const note = name ? `Offline scoring understands English only. Add a Gemini key to score answers in ${name}.` : '';
+  return { score, scores, covered, missed, better: question.modelAnswer, mode:'Offline', note };
 }

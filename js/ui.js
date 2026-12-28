@@ -3,6 +3,15 @@ export const escapeHTML = text => String(text ?? '').replace(/[&<>"']/g, c =>
 export const time = sec => Math.floor(sec/60) + ':' + String(sec%60).padStart(2,'0');
 export const dateLabel = date => new Date(date).toLocaleDateString(undefined,{year:'numeric', month:'short', day:'numeric'});
 
+export function downloadMarkdown(text, name) {
+  const url = URL.createObjectURL(new Blob([text], {type:'text/markdown;charset=utf-8'}));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = name + '.md';
+  link.click();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+
 const icons = {
   plane:'<path d="M2 10 22 2l-5 20-6-6-3 3v-6zM8 13 22 2 11 16"/>',
   history:'<path d="M3 11a9 9 0 1 1 2.4 7.1M3 5v6h6m3-4v5l3 2"/>',

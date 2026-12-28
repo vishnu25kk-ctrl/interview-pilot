@@ -1,6 +1,6 @@
 import {assess, tailor} from './ai.js';
-import {countWords, delivery, offlineScore} from './scoring.js';
-import {canListen, canSpeak, listen, speak} from './speech.js';
+import {attemptLabel, bestAttempt, countWords, delivery, offlineScore} from './scoring.js';
+import {answerAudio, canListen, canSpeak, languages, listen, speak} from './speech.js';
 import {loadSettings, saveSettings, loadProgress, saveSession, clearProgress, weakThreshold} from './storage.js';
 import {setup, progress, bindSetup} from './setup.js';
 import {review, report, download} from './report.js';
@@ -10,9 +10,10 @@ const $ = selector => document.querySelector(selector);
 const main = $('#main');
 const settings = $('#settings');
 const prefs = $('#prefs').elements;
+prefs.language.innerHTML = Object.entries(languages).map(([code,name])=>`<option value="${code}">${esc(name)}</option>`).join('');
 let options = loadSettings();
 let defaults = {level:2, count:8, round:'Mixed'};
-let session, turn, pending, view, confirmation, setupForm;
+let session, turn, pending, view, confirmation, setupForm, playback;
 const busy = () => ['interview','feedback','loading'].includes(view);
 const announce = text => { $('#live').textContent = text; };
 
@@ -60,6 +61,7 @@ function providerChange() {
 }
 function openSettings() {
   prefs.provider.value = options.provider;
+  prefs.language.value = options.language;
   providerChange();
   for (const key of ['read','handsFree','followUp']) prefs[key].checked = options[key];
   $('#settings-error').textContent = '';
@@ -69,7 +71,7 @@ settings.addEventListener('close', () => { prefs.key.value = ''; });
 $('#prefs').addEventListener('submit', event => {
   event.preventDefault();
   const updated = {provider:prefs.provider.value, key:prefs.key.value.trim(), read:prefs.read.checked,
-    handsFree:prefs.handsFree.checked, followUp:prefs.followUp.checked};
+    handsFree:prefs.handsFree.checked, followUp:prefs.followUp.checked, language:prefs.language.value};
   try { saveSettings(updated); }
   catch { $('#settings-error').textContent = 'Browser storage is unavailable. Enable it to save settings.'; return; }
   options = updated;
@@ -106,14 +108,14 @@ function fallback(error) {
 }
 function requestOptions() {
   pending = new AbortController();
-  return {key:options.key, provider:options.provider, signal:pending.signal};
+  return {key:options.key, provider:options.provider, language:options.language, signal:pending.signal};
 }
 
-async function start(config, questions, resume, job, failure) {
+async function start(config, questions, resume, job, failure, prepared) {
   defaults = {level:config.level, count:config.count, round:config.round};
   begin(questions,config.title,config.round);
   if (failure) fallback(failure);
-  else if (options.key) {
+  else if (options.key && !prepared) {
     page('loading','Preparing your interview',config.title,
       `<div class="panel empty"><p role="status" id="loading-status">Creating ${config.count} questions for your role and round…</p><button class="secondary" data-action="offline">Use built-in questions now</button></div>`);
     const request = requestOptions();
@@ -160,6 +162,8 @@ function questionPanel(question) {
 }
 
 function ask() {
+  playback?.dispose();
+  playback = answerAudio(showPlayback);
   const question = session.questions[session.index];
   const current = turn = {question, spokenWords:0, speechSeconds:0, started:null, submitted:false};
   page('interview', (question.followUp ? 'Follow-up · ' : '') + 'Question '+ (session.index+1)+' of '+session.questions.length,
@@ -202,7 +206,7 @@ function updateWords() {
 function toggleMic() {
   const current = turn;
   if (!canListen || current.submitted) return;
-  if (current.mic) { current.mic.stop(); return; }
+  if (current.mic) { playback.stop(); current.mic.stop(); return; }
   current.stopReading?.();
   startTimer(current);
   const answer = $('#answer'), button = $('[data-action="mic"]');
@@ -219,6 +223,7 @@ function toggleMic() {
   };
   function onEnd({seconds=0,text='',auto,notice}) {
     if (turn !== current) return;
+    playback.stop();
     current.mic = null;
     current.speechSeconds += seconds;
     current.spokenWords += countWords(text);
@@ -228,7 +233,10 @@ function toggleMic() {
     $('#mic-notice').textContent = notice || 'Microphone stopped. You can edit your answer.';
     if (auto && !current.submitted) submit();
   }
-  try { current.mic = listen({onText, onEnd, handsFree:()=>session.handsFree}); }
+  try {
+    playback.start();
+    current.mic = listen({onText, onEnd, language:options.language, handsFree:()=>session.handsFree});
+  }
   catch { onEnd({notice:'Microphone unavailable. You can type your answer.'}); }
 }
 
@@ -238,6 +246,7 @@ async function submit(skip = false, expired = false) {
   const input = $('#answer');
   if (current.mic) {
     current.finalising = true;
+    playback.stop();
     await current.mic.stop();
     if (turn !== current) return;
     current.finalising = false;
@@ -271,32 +280,46 @@ async function submit(skip = false, expired = false) {
     pending = null;
   }
   turn = null;
-  const result = {...record,...(feedback ?? offlineScore(question,answer))};
-  session.results.push(result);
+  const result = {...record,...(feedback ?? offlineScore(question,answer,options.language))};
+  session.results[session.index] = bestAttempt(session.results[session.index],result);
   if (result.skipped && !expired) advance();
   else showFeedback(result);
 }
 
+function showPlayback() {
+  const player = $('#playback');
+  if (!player || !playback.urls.length) return;
+  player.innerHTML = `<h3 id="listen-label">Listen to your answer</h3>
+    ${playback.urls.map(url=>`<audio controls aria-labelledby="listen-label" src="${esc(url)}"></audio>`).join('')}`;
+}
+
 function showFeedback(result) {
   const last = session.index === session.questions.length-1;
+  const attempt = attemptLabel(session.results[session.index],result);
   const notice = [result.expired?'Time’s up. Your current answer was submitted.':'',session.notice].filter(Boolean).join(' ');
   session.notice = '';
+  session.followUp = result.followUp;
   if (result.followUp) session.followUpUsed = true;
   page('feedback', 'Answer feedback', 'Question '+(session.index+1)+' of '+session.questions.length+' · '+result.mode+' scoring',
     `<section class="panel feedback-panel">
       <div class="feedback-head"><h2>${esc(result.question.q)}</h2><strong>${result.score}<small> / 10</small></strong></div>
+      ${attempt ? `<p class="attempts">${esc(attempt)}</p>` : ''}
+      <div id="playback"></div>
       ${review(result)}
       ${result.followUp ? `<div class="follow"><h3>Optional follow-up</h3><p>${esc(result.followUp.q)}</p><button data-action="follow" class="secondary">Answer follow-up</button></div>` : ''}
-      <div class="actions"><button class="primary" data-action="next">${last?'View report':'Next question'} ${icon('arrow')}</button></div>
+      <div class="actions"><button class="secondary" data-action="again">Try again</button>
+      <button class="primary" data-action="next">${last?'View report':'Next question'} ${icon('arrow')}</button></div>
     </section>`,notice);
-  announce([notice,'Score '+result.score+' out of ten.', 'Missed points. '+(result.missed.join(', ')||'None')].join(' '));
+  showPlayback();
+  announce([notice,attempt || 'Score '+result.score+' out of ten.', result.note || 'Missed points. '+(result.missed.join(', ')||'None')].join(' '));
 }
 
 function advance(followUp = false) {
-  if (followUp) session.questions.splice(session.index+1,0,session.results.at(-1).followUp);
+  if (followUp) session.questions.splice(session.index+1,0,session.followUp);
   session.index++;
   if (session.index < session.questions.length) ask();
   else {
+    playback.dispose();
     session.date = Date.now();
     let notice = '';
     try { saveSession(session); }
@@ -306,6 +329,7 @@ function advance(followUp = false) {
 }
 
 function exitSession() {
+  playback?.dispose();
   if (turn) {
     const old = turn;
     turn = null;
@@ -323,7 +347,7 @@ const actions = {
   history: historyPage, settings:openSettings, close:()=>settings.close(),
   'remove-key':()=>{prefs.key.value='';prefs.key.focus();},
   mic:toggleMic, skip:()=>submit(true), submit:()=>submit(),
-  next:()=>advance(), follow:()=>advance(true),
+  again:ask, next:()=>advance(), follow:()=>advance(true),
   offline:()=>{
     pending?.abort();
     session.offline = true;

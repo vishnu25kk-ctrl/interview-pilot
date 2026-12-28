@@ -2,6 +2,59 @@ const Recognition = globalThis.SpeechRecognition || globalThis.webkitSpeechRecog
 export const canListen = Boolean(Recognition);
 export const canSpeak = Boolean(globalThis.speechSynthesis && globalThis.SpeechSynthesisUtterance);
 
+export const languages = {
+  'en-IN':'English (India)', 'en-US':'English (US)', 'en-GB':'English (UK)',
+  'hi-IN':'Hindi', 'ta-IN':'Tamil', 'te-IN':'Telugu', 'kn-IN':'Kannada',
+  'ml-IN':'Malayalam', 'mr-IN':'Marathi', 'bn-IN':'Bengali'
+};
+export const defaultLanguage = 'en-IN';
+export const nonEnglish = code=>code && !code.startsWith('en-') && languages[code];
+
+// Each mic run is a separate playable clip. Never wait for permission or a
+// recorder event to submit the transcript, and discard late events on exit.
+export function answerAudio(onClip) {
+  const urls = [];
+  let active, disposed = false;
+  const release = stream=>stream.getTracks().forEach(track=>track.stop());
+
+  async function start() {
+    if (disposed || active || !globalThis.MediaRecorder || !navigator.mediaDevices?.getUserMedia) return;
+    const run = active = {};
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({audio:true});
+      if (active !== run) { release(stream); return; }
+      run.stream = stream;
+      const recorder = run.recorder = new MediaRecorder(stream);
+      const chunks = [];
+      recorder.ondataavailable = event=>{ if (!disposed && event.data.size) chunks.push(event.data); };
+      recorder.onstop = ()=>{
+        if (active === run) stop();
+        if (disposed || !chunks.length) return;
+        const url = URL.createObjectURL(new Blob(chunks,{type:recorder.mimeType || chunks[0].type}));
+        urls.push(url);
+        onClip(url);
+      };
+      recorder.onerror = ()=>{ if (active === run) stop(); };
+      recorder.start();
+    } catch { if (active === run) stop(); }
+  }
+  function stop() {
+    const run = active;
+    active = null;
+    if (!run?.stream) return;
+    try { if (run.recorder?.state === 'recording') run.recorder.stop(); }
+    catch { /* The browser may already have stopped capture. */ }
+    release(run.stream);
+  }
+  function dispose() {
+    disposed = true;
+    stop();
+    urls.forEach(url=>URL.revokeObjectURL(url));
+    urls.length = 0;
+  }
+  return {start,stop,dispose,urls};
+}
+
 export function speak(text, onDone, localOnly = false) {
   let ended = false;
   function finish(notice = '') {
@@ -47,7 +100,7 @@ const errors = {
 
 // Each recognition run owns its transcript and timers. A late result after stop()
 // is allowed to replace its interim words until the browser sends "end".
-export function listen({onText, onEnd, handsFree = () => false, now = () => performance.now(),
+export function listen({onText, onEnd, language = defaultLanguage, handsFree = () => false, now = () => performance.now(),
   recognition = new Recognition()}) {
   let text = '', first, last, started, quiet, flush, auto = false, done = false, stopping = false;
   let resolve, disconnected = false;
@@ -83,7 +136,7 @@ export function listen({onText, onEnd, handsFree = () => false, now = () => perf
       stop();
     }, 4000);
   }
-  recognition.lang = 'en-US';
+  recognition.lang = language;
   recognition.continuous = true;
   recognition.interimResults = true;
   recognition.onstart = () => { started = now(); };

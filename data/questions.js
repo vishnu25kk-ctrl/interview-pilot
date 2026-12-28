@@ -591,6 +591,18 @@ function personalQuestions(title, profile, level) {
   });
 }
 
+function gapQuestions(gaps, level) {
+  return gaps.map((gap,i)=>({
+    id:'gap-'+i, role:'generic', category:'Job match', difficulty:level, personal:true, behavioural:false, timeSec:90,
+    q:`The job asks for ${gap}. How would you get up to speed with it, and what related experience can you show?`,
+    keyPoints:['experience|related|similar|transferable|project', 'practice|practise|training|guide|course|tutorial',
+      'feedback|review|check|compare|test'],
+    pointLabels:['Related experience','A practical learning plan','How you would check progress'],
+    tip:'Be honest about your starting point. Link a similar task to a practice plan and a way to check your work.',
+    modelAnswer:`My closest related experience is [a similar task you handled]. I can show [a work sample] and explain what I checked before handing it over. To learn ${gap}, I would ask for a typical task and an example of a good result. I would follow a beginner’s guide, then practise the task on a safe sample without the guide. I would compare my work with the example, ask a teammate for feedback and repeat the parts I missed before working independently.`
+  }));
+}
+
 function pick(pool, level, count) {
   // Prefer the chosen difficulty, then fill longer rounds with nearby levels.
   return pool.map(item => ({item, rank:Math.abs(item.difficulty - level) + Math.random()}))
@@ -641,9 +653,11 @@ function selectBase({role, title, round, level, count}, profile = {}) {
       /sql|data analyst/i.test(title) ? 'sql' : '';
     if (track) pool = pool.filter(q=>q.id.startsWith(track+'-'));
   }
-  const tailored = pool.length
-    ? personal.filter(q=>q.category==='Resume').slice(0, Math.min(2,slots-1))
-    : personal.slice(0,Math.min(4,slots));
+  const gaps = gapQuestions((profile.gaps ?? []).slice(0,Math.min(2,slots)),level);
+  const remaining = slots - gaps.length;
+  const tailored = gaps.concat(pool.length
+    ? personal.filter(q=>q.category==='Resume').slice(0, Math.max(0,Math.min(2,remaining-1)))
+    : personal.slice(0,Math.min(4,remaining)));
   const technical = pick(pool,level,slots-tailored.length);
   const mix = [...technical, ...pick(generic,level,slots-technical.length-tailored.length)];
   tailored.forEach((q,i)=>mix.splice(i*2,0,q));
