@@ -95,7 +95,9 @@ The data pack retains the original 48 specialist questions. Set a more specific 
 2. In **Settings**, leave **Google Gemini** selected, paste the key and save. The app requests `gemini-3.5-flash-lite` (falling back to other Gemini Flash models if it is busy, stuck, out of quota or retired) through the REST [generateContent endpoint](https://ai.google.dev/api/generate-content).
 3. To use OpenAI instead, select **OpenAI** and save your own [API key](https://platform.openai.com/api-keys). The app calls [GPT-4.1 mini](https://developers.openai.com/api/docs/models/gpt-4.1-mini) through Chat Completions. Provider charges and quotas may apply.
 
-The badge changes to **AI scoring** when a key is saved. The app makes one structured profile request for the current resume and optional job, then a separate request at interview start for the selected number of questions. Changing the source text can trigger a new analysis. Changing the role, round or question count reuses the profile. A manual role selection takes priority over the AI suggestion.
+**Without a key**, visitors can use a free shared AI with daily limits. It runs on the small Cloudflare Worker in [`server/`](server/worker.js), which keeps the site's own Gemini key secret. It is off in the EEA, UK and Switzerland, where Google does not allow its unpaid service to be offered, and anyone can turn it off in **Settings**. To host your own, run `npx wrangler deploy` and `npx wrangler secret put GEMINI_KEY` in `server/`, add your site to `origins` in `worker.js`, then set `sharedAI` in `js/ai.js`.
+
+The badge changes to **AI scoring** when AI is available. The app makes one structured profile request for the current resume and optional job, then a separate request at interview start for the selected number of questions. Changing the source text can trigger a new analysis. Changing the role, round or question count reuses the profile. A manual role selection takes priority over the AI suggestion.
 
 If one AI request fails, that answer is scored offline and AI is tried again on the next one. A rejected key, or two failures in a row, switches the rest of the round to offline scoring. Tailoring falls back to the built-in question bank. A new interview retries the configured provider. To return to offline mode, select **Clear key**, then **Save settings**.
 
@@ -103,8 +105,8 @@ AI feedback is practice guidance. The prompt limits rewrites to the candidate’
 
 ## Privacy
 
-- The site has no application server, analytics or tracking. A pasted key is saved only in this browser’s `localStorage` and sent directly to the selected provider for authentication. Browser storage is readable by scripts on the same origin. Use a trusted, private device and origin, limit the key’s permissions and quota, and clear it after use. Never include a key in source files.
-- Resume and job text stay in the browser unless you configure an AI provider. With a key, the selected provider receives text for profile detection on upload, when you finish editing, or when you enable AI with a resume already loaded. It also receives the text for question generation. Scoring sends the question, rubric, reference and answer. Remove names, contact details, secrets and client information before uploading or pasting.
+- The site has no analytics or tracking. The only server is the shared AI: it passes prompts to Google Gemini, does not store or log them, and keeps only daily use counts against a scrambled visitor ID that changes every day. On Google's unpaid service, Google may use the text to improve its products. A pasted key is saved only in this browser’s `localStorage` and sent directly to the selected provider for authentication. Browser storage is readable by scripts on the same origin. Use a trusted, private device and origin, limit the key’s permissions and quota, and clear it after use. Never include a key in source files.
+- Resume and job text stay in the browser unless AI is on, through your own key or the shared AI. The AI provider then receives text for profile detection on upload, when you finish editing, or when you enable AI with a resume already loaded. It also receives the text for question generation. Scoring sends the question, rubric, reference and answer. Remove names, contact details, secrets and client information before uploading or pasting.
 - The app uses an on-device English voice for personalised prompts and falls back to the screen if none is available. Microphone recognition may process audio online, even during offline scoring. Type your answers to avoid sending audio.
 - History keeps up to 100 session summaries, question categories and scores, plus built-in question IDs and review dates. Raw answers, resume text, job descriptions and generated question text stay out of saved progress. **History → Clear history** removes progress separately from settings. Downloaded or printed reports include your answers and may contain details from personalised questions.
 
@@ -126,6 +128,7 @@ flowchart TD
     App --> Score["js/scoring.js · rubric and delivery"]
     App --> AI["js/ai.js · complete(prompt, options)"]
     AI -->|HTTPS with user key| Provider["Gemini or OpenAI"]
+    AI -->|No key| Worker["server/worker.js · shared AI with limits"] --> Provider
     App --> Report["js/report.js · feedback, Markdown, print"]
     Report --> Charts["js/charts.js · inline SVG"]
     Setup --> Charts
@@ -159,7 +162,7 @@ ZapInterview was built in a day with OpenAI Codex (`codex exec`) doing the imple
 4. **Change request: stand out from paid tools.** Comparing ZapInterview with commercial interview coaches showed what candidates still pay for or cannot get at all. [CHANGE-2-UNIQUE.md](CHANGE-2-UNIQUE.md) asked Codex for six features: try again with score change, answer playback, resume-to-job match, a prep kit, Indian-language answers and a practice streak. Codex wrote them test-first. Review then found that its job matcher counted ordinary words such as "Summary" and "Highly" as skills, split "Machine Learning" and listed "BI" next to "Power BI". These were fixed with regression tests.
 5. **Later additions with Claude Code.** After the Codex build, the video interview with body-language feedback, the Learn page of free courses and videos, sessions of up to 1000 questions and interface polish were built with the Claude Code AI assistant, with the same test-first approach and live browser checks.
 
-The result: 123 passing tests, a live site, and an app that a nurse, a teacher or a Power BI developer can each use in under a minute, in their own language.
+The result: 129 passing tests, a live site, and an app that a nurse, a teacher or a Power BI developer can each use in under a minute, in their own language.
 
 ## Roadmap
 

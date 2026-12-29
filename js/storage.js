@@ -4,7 +4,7 @@ import {languages,defaultLanguage} from './speech.js';
 const bank = new Map(questions.map(question=>[question.id,question]));
 const progressKey = 'interviewPilot.progress.v1';
 const preferencesKey = 'interviewPilot.settings.v1';
-const defaults = { provider:'gemini', key:'', read:true, voice:true, handsFree:true, pause:6, followUp:true, video:false, language:defaultLanguage };
+const defaults = { provider:'gemini', key:'', free:true, read:true, voice:true, handsFree:true, pause:6, followUp:true, video:false, language:defaultLanguage };
 export const pauses = [4,6,10];
 export const weakThreshold = 7;
 
@@ -47,6 +47,7 @@ export function loadSettings() {
   if (pauses.includes(prefs.pause)) options.pause = prefs.pause;
   // Settings saved before voice-first practice stored handsFree:false as the old default, not a choice.
   const names = typeof prefs.voice === 'boolean' ? ['read','voice','handsFree','followUp','video'] : ['read','followUp','video'];
+  if (prefs.free === false) options.free = false;
   for (const name of names) {
     if (typeof prefs[name] === 'boolean') options[name] = prefs[name];
   }

@@ -16,9 +16,9 @@
   <meta name="twitter:card" content="summary_large_image">
   <title>ZapInterview · Practice</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpolygon points='13 2 3 14 12 14 11 22 21 10 12 10' fill='%2324c4a3'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="./css/app.css?v=f7f2991ba7">
-  <script type="importmap">{"imports":{"./js/ai.js":"./js/ai.js?v=f7f2991ba7","./js/app.js":"./js/app.js?v=f7f2991ba7","./js/avatar.js":"./js/avatar.js?v=f7f2991ba7","./js/body.js":"./js/body.js?v=f7f2991ba7","./js/charts.js":"./js/charts.js?v=f7f2991ba7","./js/face.js":"./js/face.js?v=f7f2991ba7","./js/learn.js":"./js/learn.js?v=f7f2991ba7","./js/match.js":"./js/match.js?v=f7f2991ba7","./js/practical.js":"./js/practical.js?v=f7f2991ba7","./js/prep.js":"./js/prep.js?v=f7f2991ba7","./js/report.js":"./js/report.js?v=f7f2991ba7","./js/resume.js":"./js/resume.js?v=f7f2991ba7","./js/roles.js":"./js/roles.js?v=f7f2991ba7","./js/rounds.js":"./js/rounds.js?v=f7f2991ba7","./js/runner.js":"./js/runner.js?v=f7f2991ba7","./js/scoring.js":"./js/scoring.js?v=f7f2991ba7","./js/setup.js":"./js/setup.js?v=f7f2991ba7","./js/speech.js":"./js/speech.js?v=f7f2991ba7","./js/storage.js":"./js/storage.js?v=f7f2991ba7","./js/ui.js":"./js/ui.js?v=f7f2991ba7","./data/aptitude.js":"./data/aptitude.js?v=f7f2991ba7","./data/coding.js":"./data/coding.js?v=f7f2991ba7","./data/questions.js":"./data/questions.js?v=f7f2991ba7"}}</script>
-  <script type="module" src="./js/app.js?v=f7f2991ba7"></script>
+  <link rel="stylesheet" href="./css/app.css?v=899ed8f200">
+  <script type="importmap">{"imports":{"./js/ai.js":"./js/ai.js?v=899ed8f200","./js/app.js":"./js/app.js?v=899ed8f200","./js/avatar.js":"./js/avatar.js?v=899ed8f200","./js/body.js":"./js/body.js?v=899ed8f200","./js/charts.js":"./js/charts.js?v=899ed8f200","./js/face.js":"./js/face.js?v=899ed8f200","./js/learn.js":"./js/learn.js?v=899ed8f200","./js/match.js":"./js/match.js?v=899ed8f200","./js/practical.js":"./js/practical.js?v=899ed8f200","./js/prep.js":"./js/prep.js?v=899ed8f200","./js/report.js":"./js/report.js?v=899ed8f200","./js/resume.js":"./js/resume.js?v=899ed8f200","./js/roles.js":"./js/roles.js?v=899ed8f200","./js/rounds.js":"./js/rounds.js?v=899ed8f200","./js/runner.js":"./js/runner.js?v=899ed8f200","./js/scoring.js":"./js/scoring.js?v=899ed8f200","./js/setup.js":"./js/setup.js?v=899ed8f200","./js/speech.js":"./js/speech.js?v=899ed8f200","./js/storage.js":"./js/storage.js?v=899ed8f200","./js/ui.js":"./js/ui.js?v=899ed8f200","./data/aptitude.js":"./data/aptitude.js?v=899ed8f200","./data/coding.js":"./data/coding.js?v=899ed8f200","./data/questions.js":"./data/questions.js?v=899ed8f200"}}</script>
+  <script type="module" src="./js/app.js?v=899ed8f200"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to main content</a>
@@ -37,11 +37,13 @@
         <option value="openai">OpenAI · gpt-4.1-mini</option>
       </select>
       <label for="key">API key <span class="muted small">Optional</span></label>
-      <input type="password" name="key" id="key" placeholder="Leave blank for offline scoring" autocomplete="off" spellcheck="false" aria-describedby="privacy">
+      <input type="password" name="key" id="key" placeholder="Paste your own key" autocomplete="off" spellcheck="false" aria-describedby="privacy">
       <div class="row small">
         <a id="key-link" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">Get a Gemini key ↗</a>
         <button type="button" data-action="remove-key" class="link">Clear key</button>
       </div>
+      <div class="options"><label><input type="checkbox" name="free" aria-describedby="free-note"> Use the free shared AI when I have no key</label></div>
+      <p class="small muted" id="free-note">Your resume, job text and answers go through ZapInterview's server to Google Gemini. The server does not store them, but Google may use them to improve its products. Daily limits apply, and it is not available in the EEA, UK or Switzerland. Turn it off to keep your text in this browser.</p>
       <p class="small muted" id="privacy">Your key is stored in this browser only. With a key, your resume and job text go directly to the selected provider for analysis and questions. Answers go there for scoring. Use a trusted device and remove personal details.</p>
       <label for="language">Speaking language</label>
       <select name="language" id="language"></select>

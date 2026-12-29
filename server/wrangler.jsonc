@@ -1,0 +1,12 @@
+{
+  "name": "zapinterview-ai",
+  "main": "worker.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  // Request text is never logged.
+  "observability": {"enabled": false},
+  "durable_objects": {"bindings": [{"name": "GATE", "class_name": "Gate"}]},
+  "migrations": [{"tag": "v1", "new_sqlite_classes": ["Gate"]}]
+  // The Gemini key is a secret, never in this file: npx wrangler secret put GEMINI_KEY
+}

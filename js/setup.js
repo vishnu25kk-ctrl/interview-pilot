@@ -238,7 +238,7 @@ export function bindSetup(form, options, start, draft) {
     const note = find('#count-note');
     const different = uniqueCount(questions);
     note.hidden = different >= config.count || (Boolean(options.key) && !practical);
-    note.textContent = practical ? `There are ${different} different questions for this choice. The rest come back as "Practice again" rounds.` : `You will get all ${config.count} questions. Without an AI key, ${different} are different and the rest come back as "Practice again" rounds in a new order. Add a free Gemini key in Settings to get ${config.count} different questions.`;
+    note.textContent = practical ? `There are ${different} different questions for this choice. The rest come back as "Practice again" rounds.` : `You will get all ${config.count} questions. Without AI, ${different} are different and the rest come back as "Practice again" rounds in a new order. Add a free Gemini key in Settings to get ${config.count} different questions.`;
     const minutes = Math.ceil(questions.reduce((total,q)=>total+q.timeSec,0)/60);
     find('#duration').textContent = 'About ' + duration(minutes);
     find('#preview').hidden = !hasText() && role.value !== 'other' && !editedTitle;
@@ -348,8 +348,9 @@ export function bindSetup(form, options, start, draft) {
   }
 
   function updateOptions(next) {
-    find('#upload-note span').textContent = next.key
-      ? 'Your resume stays in this browser except when sent to ' + (next.provider==='gemini' ? 'Gemini' : 'OpenAI') + ' for AI analysis and questions. Remove personal details before uploading. Resume text is never saved in history.'
+    find('#upload-note span').textContent = next.provider === 'shared'
+      ? 'Free AI is on. Your resume, job text and answers are sent to Google Gemini for questions and scoring, and Google may use them to improve its products. Remove personal details first, or turn free AI off in Settings.'
+      : next.key ? 'Your resume stays in this browser except when sent to ' + (next.provider==='gemini' ? 'Gemini' : 'OpenAI') + ' for AI analysis and questions. Remove personal details before uploading. Resume text is never saved in history.'
       : 'Your resume stays in this browser unless you enable an AI provider in Settings. Resume text is never saved in history.';
     if (profile && next.key === options.key && next.provider === options.provider) return;
     // A restored draft is analysed again only when the interview starts.

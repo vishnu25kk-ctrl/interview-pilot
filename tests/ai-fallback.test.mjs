@@ -51,7 +51,7 @@ test('a stuck model or a used-up quota moves on to the next model', async t => {
   assert.equal(calls, 3);
 });
 
-test('stuck models never hold the candidate past twice the limit', async t => {
+test('stuck models never hold the candidate past three times the limit', async t => {
   t.mock.method(globalThis, 'fetch', (url, {signal}) => stuck(signal));
   const started = Date.now();
   await assert.rejects(complete('hi', {provider:'gemini', key:'k', limit:60}), /timed out/);

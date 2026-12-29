@@ -13,20 +13,21 @@ export async function complete(prompt, {json = false, provider, key, signal, lim
   provider ??= prefs.provider;
   key ??= prefs.key;
   if (!key) throw Error('Add an API key in Settings to use AI scoring.');
-  const gemini = provider === 'gemini';
+  // 'shared' is ZapInterview's own small server. It holds the key and forwards to Gemini.
+  const shared = provider === 'shared', gemini = shared || provider === 'gemini';
   if (gemini) {
     // Free models are often busy. Move on when one is retired (404), overloaded (503),
     // out of quota (429, counted per model) or stuck. If every model fails, wait briefly
     // and try the list once more, but never keep the candidate waiting past the deadline.
     let lastErr;
-    const deadline = Date.now() + limit * 2;
+    const deadline = Date.now() + limit * 3;
     for (let round = 0; round < 2; round++) {
       if (round) await new Promise(r => setTimeout(r, RETRY_WAIT_MS));
       if (signal?.aborted) break;
       for (const model of GEMINI_MODELS) {
         const left = deadline - Date.now();
         if (lastErr && left <= 0) throw lastErr;
-        try { return await request(geminiEndpoint(model), Math.min(limit, left)); }
+        try { return await request(geminiEndpoint(model, shared ? sharedAI : undefined), Math.min(limit, left)); }
         catch (err) { lastErr = err; if (!err.retryNext) throw err; }
       }
     }
@@ -35,7 +36,7 @@ export async function complete(prompt, {json = false, provider, key, signal, lim
   return request('https://api.openai.com/v1/chat/completions', 30000);
 
   async function request(endpoint, wait) {
-  const headers = {'Content-Type':'application/json', ...(gemini ? {'x-goog-api-key':key} : {Authorization:'Bearer ' + key})};
+  const headers = {'Content-Type':'application/json', ...(shared ? {} : gemini ? {'x-goog-api-key':key} : {Authorization:'Bearer ' + key})};
   const body = gemini
     ? { contents:[{parts:[{text:prompt}]}], generationConfig:{...(json && {responseMimeType:'application/json'})} }
     : { model:'gpt-4.1-mini', messages:[{role:'user',content:prompt}], temperature:.3,
@@ -46,7 +47,10 @@ export async function complete(prompt, {json = false, provider, key, signal, lim
   signal?.addEventListener('abort', abort, {once:true});
   try {
     const response = await fetch(endpoint, {method:'POST', headers, body:JSON.stringify(body), signal:controller.signal});
-    if ([400,401,403].includes(response.status)) throw Error('Check your API key and provider in Settings.');
+    if (shared && response.status === 429 && (await response.clone().json().catch(()=>null))?.error?.status === 'DAILY_LIMIT')
+      throw Object.assign(Error("Today's free AI limit was reached. Add your own free Gemini key in Settings, or continue offline."), {limit:true});
+    if (shared && response.status === 502) throw Object.assign(Error('The free AI is unavailable right now.'), {retryNext:true});
+    if (!shared && [400,401,403].includes(response.status)) throw Error('Check your API key and provider in Settings.');
     if (response.status === 429) throw Object.assign(Error('The AI rate limit or quota was reached. Try again later.'), {retryNext:gemini});
     if (gemini && [404, 500, 503].includes(response.status)) throw Object.assign(Error('The AI service is unavailable.'), {retryNext:true});
     if (!response.ok) throw Error('The AI service is unavailable.');
@@ -67,11 +71,23 @@ export async function complete(prompt, {json = false, provider, key, signal, lim
   }
 }
 
-export const ANSWER_LIMIT_MS = 15000, QUESTIONS_LIMIT_MS = 35000;
+export const ANSWER_LIMIT_MS = 10000, QUESTIONS_LIMIT_MS = 25000;
 export let RETRY_WAIT_MS = 2500;
 export const setRetryWait = ms => { RETRY_WAIT_MS = ms; };
 export const GEMINI_MODELS = ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-flash-lite-latest', 'gemini-flash-latest'];
-export const geminiEndpoint = model => `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
+export const geminiEndpoint = (model, base = 'https://generativelanguage.googleapis.com/v1beta') => `${base}/models/${model}:generateContent`;
+
+// The address of the shared AI in server/. Leave it empty to run without one.
+export const sharedAI = 'https://zapinterview-ai.zapinterview.workers.dev';
+export async function sharedReady() {
+  if (!sharedAI) return false;
+  try {
+    const response = await fetch(sharedAI + '/status', {signal:AbortSignal.timeout(6000)});
+    return response.ok && (await response.json()).available === true;
+  } catch { return false; }
+}
+// A visitor's own key always comes first.
+export const withShared = (saved, ready) => ready && saved.free && !saved.key ? {...saved, provider:'shared', key:'shared'} : saved;
 
 const valid = (v, max = 3000) => typeof v === 'string' && v.trim().length > 0 && v.length <= max;
 function invalid() { throw Error('The AI returned an unusable response.'); }

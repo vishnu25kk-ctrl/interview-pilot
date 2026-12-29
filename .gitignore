@@ -16,3 +16,6 @@ test-results/
 codex-build*.log
 codex-last*.md
 .playwright-mcp/
+
+.wrangler/
+.dev.vars*

@@ -1,4 +1,4 @@
-import {assess, tailor, topUp} from './ai.js';
+import {assess, sharedReady, tailor, topUp, withShared} from './ai.js';
 import {answerMethod, attemptLabel, bestAttempt, countWords, delivery, offlineFollowUp, offlineScore} from './scoring.js';
 import {answerAudio, canListen, canSpeak, languages, listen, meter, speak} from './speech.js';
 import {loadSettings, saveSettings, loadProgress, saveSession, clearProgress, pauses, weakThreshold} from './storage.js';
@@ -19,7 +19,8 @@ const settings = $('#settings');
 const prefs = $('#prefs').elements;
 prefs.language.innerHTML = Object.entries(languages).map(([code,name])=>`<option value="${code}">${esc(name)}</option>`).join('');
 prefs.pause.innerHTML = pauses.map(n=>`<option value="${n}">${n} seconds</option>`).join('');
-let options = loadSettings();
+// saved = what the visitor chose; options = the same, plus the free shared AI when it is available.
+let saved = loadSettings(), shared = false, options = saved;
 setVideoLanguage(options.language);
 let defaults = {level:2, count:8, round:'Mixed', feedback:'each', style:'Standard', adaptive:true};
 let session, turn, pending, view, confirmation, setupForm, playback, draft;
@@ -60,8 +61,19 @@ function page(name, title, subtitle, body, notice = '') {
   announce(notice);
 }
 
+// Switch the free shared AI on once its server answers. Never mid-interview, and never for a resume
+// that was added before the page said it would be sent.
+async function findShared() {
+  if (shared || !saved.free || saved.key) return;
+  shared = await sharedReady();
+  if (!shared || busy() || $('#resume')?.value.trim()) return;
+  options = withShared(saved,shared);
+  header();
+  setupForm?.updateOptions(options);
+}
 function home() {
   session = null;
+  options = withShared(saved,shared);
   page('practice', 'Practise your next interview', 'Speak your answers out loud. Get clear feedback on what you said and how you said it.',
     setup({...defaults, video:canVideo && options.video, canVideo}));
   if (canVideo && options.video) preloadTracking();
@@ -123,16 +135,16 @@ function learnResults(plan) {
 }
 function providerChange() {
   const gemini = prefs.provider.value === 'gemini';
-  prefs.key.value = prefs.provider.value === options.provider ? options.key : '';
+  prefs.key.value = prefs.provider.value === saved.provider ? saved.key : '';
   $('#key-link').href = gemini ? 'https://aistudio.google.com/apikey' : 'https://platform.openai.com/api-keys';
   $('#key-link').textContent = gemini ? 'Get a Gemini key ↗' : 'Get an OpenAI key ↗';
 }
 function openSettings() {
-  prefs.provider.value = options.provider;
+  prefs.provider.value = saved.provider;
   prefs.language.value = options.language;
   prefs.pause.value = options.pause;
   providerChange();
-  for (const key of ['read','voice','handsFree','followUp','video']) prefs[key].checked = Boolean(options[key]);
+  for (const key of ['read','voice','handsFree','followUp','video','free']) prefs[key].checked = Boolean(saved[key]);
   $('#settings-error').textContent = '';
   showFace();
   settings.showModal();
@@ -155,17 +167,19 @@ $('#face-file').addEventListener('change', async event => {
 });
 $('#prefs').addEventListener('submit', event => {
   event.preventDefault();
-  const updated = {provider:prefs.provider.value, key:prefs.key.value.trim(), read:prefs.read.checked,
+  const updated = {provider:prefs.provider.value, key:prefs.key.value.trim(), free:prefs.free.checked, read:prefs.read.checked,
     voice:prefs.voice.checked, pause:Number(prefs.pause.value), handsFree:prefs.handsFree.checked, followUp:prefs.followUp.checked, video:prefs.video.checked, language:prefs.language.value};
   try { saveSettings(updated); }
   catch { $('#settings-error').textContent = 'Browser storage is unavailable. Enable it to save settings.'; return; }
-  options = updated;
+  saved = updated;
+  options = withShared(saved,shared);
   setVideoLanguage(options.language);
   settings.close();
   if (session) { session.offline = false; session.misses = 0; }
   header();
   setupForm?.updateOptions(options);
   announce('Settings saved. ' + (options.key?'AI':'Offline') + ' scoring.');
+  findShared();
 });
 
 function confirmAction(title, body, label, action) {
@@ -245,13 +259,14 @@ async function startVideo(current) {
   }
 }
 function fallback(error) {
+  if (error.limit) { shared = false; options = withShared(saved,shared); }
   session.offline = true;
   session.notice = error.message + ' Switched to offline scoring for this interview.';
 }
 // One busy moment should not end AI scoring. Stop only for a bad key or two failures in a row.
 function missed(error) {
   session.misses = (session.misses ?? 0) + 1;
-  if (session.misses > 1 || /API key/.test(error.message)) return fallback(error);
+  if (session.misses > 1 || error.limit || /API key/.test(error.message)) return fallback(error);
   session.notice = error.message + ' This answer was scored offline. AI scoring will be tried again on your next answer.';
 }
 function requestOptions() {
@@ -836,12 +851,14 @@ main.addEventListener('change',event=>{
     session.video = input.checked;
     if (input.checked) preloadTracking();
   } else if (input.id === 'video-mode') {
+    saved = {...saved, video:input.checked};
     options = {...options, video:input.checked};
     if (input.checked) preloadTracking();
-    try { saveSettings(options); } catch { /* The choice still applies to this visit. */ }
+    try { saveSettings(saved); } catch { /* The choice still applies to this visit. */ }
   }
 });
 // Refreshing or closing the tab would lose the answers, so let the browser ask first.
 window.addEventListener('beforeunload',event=>{ if (view === 'interview' || view === 'feedback') event.preventDefault(); });
 window.addEventListener('pagehide',()=>{setupForm?.dispose(); closeMicCheck(); if (busy()) exitSession();});
 home();
+findShared();
