@@ -8,30 +8,33 @@ export function parseJSON(text) {
   return JSON.parse((fenced?.[1] ?? text).trim());
 }
 
-export async function complete(prompt, {json = false, provider, key, signal} = {}) {
+export async function complete(prompt, {json = false, provider, key, signal, limit = ANSWER_LIMIT_MS} = {}) {
   const prefs = key === undefined ? loadSettings() : {provider:'gemini'};
   provider ??= prefs.provider;
   key ??= prefs.key;
   if (!key) throw Error('Add an API key in Settings to use AI scoring.');
   const gemini = provider === 'gemini';
   if (gemini) {
-    // Google retires model names for new keys; try current models in order and
-    // move on when one is retired (404) or overloaded (503).
-    // If every model is busy, wait briefly and try the list once more.
+    // Free models are often busy. Move on when one is retired (404), overloaded (503),
+    // out of quota (429, counted per model) or stuck. If every model fails, wait briefly
+    // and try the list once more, but never keep the candidate waiting past the deadline.
     let lastErr;
+    const deadline = Date.now() + limit * 2;
     for (let round = 0; round < 2; round++) {
       if (round) await new Promise(r => setTimeout(r, RETRY_WAIT_MS));
       if (signal?.aborted) break;
       for (const model of GEMINI_MODELS) {
-        try { return await request(geminiEndpoint(model)); }
+        const left = deadline - Date.now();
+        if (lastErr && left <= 0) throw lastErr;
+        try { return await request(geminiEndpoint(model), Math.min(limit, left)); }
         catch (err) { lastErr = err; if (!err.retryNext) throw err; }
       }
     }
     throw lastErr;
   }
-  return request('https://api.openai.com/v1/chat/completions');
+  return request('https://api.openai.com/v1/chat/completions', 30000);
 
-  async function request(endpoint) {
+  async function request(endpoint, wait) {
   const headers = {'Content-Type':'application/json', ...(gemini ? {'x-goog-api-key':key} : {Authorization:'Bearer ' + key})};
   const body = gemini
     ? { contents:[{parts:[{text:prompt}]}], generationConfig:{...(json && {responseMimeType:'application/json'})} }
@@ -39,12 +42,12 @@ export async function complete(prompt, {json = false, provider, key, signal} = {
         ...(json && {response_format:{type:'json_object'}}) };
   const controller = new AbortController();
   const abort = () => controller.abort();
-  const timeout = setTimeout(abort, 30000);
+  const timeout = setTimeout(abort, wait);
   signal?.addEventListener('abort', abort, {once:true});
   try {
     const response = await fetch(endpoint, {method:'POST', headers, body:JSON.stringify(body), signal:controller.signal});
     if ([400,401,403].includes(response.status)) throw Error('Check your API key and provider in Settings.');
-    if (response.status === 429) throw Error('The AI rate limit or quota was reached. Try again later.');
+    if (response.status === 429) throw Object.assign(Error('The AI rate limit or quota was reached. Try again later.'), {retryNext:gemini});
     if (gemini && [404, 500, 503].includes(response.status)) throw Object.assign(Error('The AI service is unavailable.'), {retryNext:true});
     if (!response.ok) throw Error('The AI service is unavailable.');
     const data = await response.json();
@@ -53,7 +56,7 @@ export async function complete(prompt, {json = false, provider, key, signal} = {
     if (!content) throw Error('The AI returned an empty response.');
     return json ? parseJSON(content) : content;
   } catch (err) {
-    if (controller.signal.aborted) throw Error('The AI request timed out.');
+    if (controller.signal.aborted) throw Object.assign(Error('The AI request timed out.'), {retryNext:gemini && !signal?.aborted});
     if (err instanceof SyntaxError) throw Error('The AI returned incomplete feedback.');
     if (err instanceof TypeError) throw Error('Could not reach the AI service.');
     throw err;
@@ -64,9 +67,10 @@ export async function complete(prompt, {json = false, provider, key, signal} = {
   }
 }
 
+export const ANSWER_LIMIT_MS = 15000, QUESTIONS_LIMIT_MS = 35000;
 export let RETRY_WAIT_MS = 2500;
 export const setRetryWait = ms => { RETRY_WAIT_MS = ms; };
-export const GEMINI_MODELS = ['gemini-3.5-flash-lite', 'gemini-flash-latest', 'gemini-3.6-flash'];
+export const GEMINI_MODELS = ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-flash-lite-latest', 'gemini-flash-latest'];
 export const geminiEndpoint = model => `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
 
 const valid = (v, max = 3000) => typeof v === 'string' && v.trim().length > 0 && v.length <= max;
@@ -173,7 +177,7 @@ For behavioural questions set behavioural to true and use a STAR outline as the 
 Return JSON {"questions":[${schema}]} with 3-5 assessable key points per question.
 ${config.adaptive ? 'Add "difficulty" to every question: 1 for easy, 2 for medium, 3 for hard. Spread the questions evenly across the three.\n' : ''}${asked.length ? 'Do not repeat or rephrase any question in alreadyAsked; cover new topics, skills and situations.' : ''}
 Data: ${JSON.stringify({confirmedRole:config.title, resume, job, ...(config.company && {company:config.company}), gaps:config.gaps ?? [], ...(asked.length && {alreadyAsked:asked.slice(-120)})})}`;
-  const data = await complete(prompt, {...options, json:true});
+  const data = await complete(prompt, {limit:QUESTIONS_LIMIT_MS, ...options, json:true});
   const rows = data?.questions ?? data;
   if (!Array.isArray(rows)) invalid();
   // Keep the good questions when a few are malformed or missing; tailor() asks again for the rest.

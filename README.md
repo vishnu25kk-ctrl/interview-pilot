@@ -92,12 +92,12 @@ The data pack retains the original 48 specialist questions. Set a more specific 
 ## Optional AI scoring
 
 1. Sign in to [Google AI Studio](https://aistudio.google.com/apikey). Create a free API key using a new or existing eligible project, following [Google’s key guide](https://ai.google.dev/gemini-api/docs/api-key). Check [free-tier availability and pricing](https://ai.google.dev/gemini-api/docs/pricing) for your account before use.
-2. In **Settings**, leave **Google Gemini** selected, paste the key and save. The app requests `gemini-3.5-flash-lite` (falling back to `gemini-flash-latest` and `gemini-3.6-flash` if a model is busy or retired) through the REST [generateContent endpoint](https://ai.google.dev/api/generate-content).
+2. In **Settings**, leave **Google Gemini** selected, paste the key and save. The app requests `gemini-3.5-flash-lite` (falling back to other Gemini Flash models if it is busy, stuck, out of quota or retired) through the REST [generateContent endpoint](https://ai.google.dev/api/generate-content).
 3. To use OpenAI instead, select **OpenAI** and save your own [API key](https://platform.openai.com/api-keys). The app calls [GPT-4.1 mini](https://developers.openai.com/api/docs/models/gpt-4.1-mini) through Chat Completions. Provider charges and quotas may apply.
 
 The badge changes to **AI scoring** when a key is saved. The app makes one structured profile request for the current resume and optional job, then a separate request at interview start for the selected number of questions. Changing the source text can trigger a new analysis. Changing the role, round or question count reuses the profile. A manual role selection takes priority over the AI suggestion.
 
-An authentication, rate-limit, timeout, network or response-format error switches the round to offline scoring. Tailoring falls back to the built-in question bank. A new interview retries the configured provider. To return to offline mode, select **Clear key**, then **Save settings**.
+If one AI request fails, that answer is scored offline and AI is tried again on the next one. A rejected key, or two failures in a row, switches the rest of the round to offline scoring. Tailoring falls back to the built-in question bank. A new interview retries the configured provider. To return to offline mode, select **Clear key**, then **Save settings**.
 
 AI feedback is practice guidance. The prompt limits rewrites to the candidate’s answer and the reference, and asks for placeholders where experience is missing. Check any suggested wording against your own experience.
 
@@ -159,7 +159,7 @@ ZapInterview was built in a day with OpenAI Codex (`codex exec`) doing the imple
 4. **Change request: stand out from paid tools.** Comparing ZapInterview with commercial interview coaches showed what candidates still pay for or cannot get at all. [CHANGE-2-UNIQUE.md](CHANGE-2-UNIQUE.md) asked Codex for six features: try again with score change, answer playback, resume-to-job match, a prep kit, Indian-language answers and a practice streak. Codex wrote them test-first. Review then found that its job matcher counted ordinary words such as "Summary" and "Highly" as skills, split "Machine Learning" and listed "BI" next to "Power BI". These were fixed with regression tests.
 5. **Later additions with Claude Code.** After the Codex build, the video interview with body-language feedback, the Learn page of free courses and videos, sessions of up to 1000 questions and interface polish were built with the Claude Code AI assistant, with the same test-first approach and live browser checks.
 
-The result: 120 passing tests, a live site, and an app that a nurse, a teacher or a Power BI developer can each use in under a minute, in their own language.
+The result: 123 passing tests, a live site, and an app that a nurse, a teacher or a Power BI developer can each use in under a minute, in their own language.
 
 ## Roadmap
 

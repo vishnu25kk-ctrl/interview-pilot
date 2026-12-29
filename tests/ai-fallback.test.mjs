@@ -13,7 +13,7 @@ test('Gemini falls back to the next model when one is retired or overloaded', as
   const out = await complete('hi', {provider:'gemini', key:'k'});
   assert.equal(out, 'OK');
   assert.equal(seen.length, 3);
-  GEMINI_MODELS.forEach((m, i) => assert.match(seen[i], new RegExp(m.replaceAll('.', '\\.') + ':generateContent$')));
+  GEMINI_MODELS.slice(0, 3).forEach((m, i) => assert.match(seen[i], new RegExp(m.replaceAll('.', '\\.') + ':generateContent$')));
 });
 
 test('a bad key stops immediately instead of trying every model', async t => {
@@ -34,4 +34,35 @@ test('when every Gemini model is busy it waits and retries the list once', async
   });
   assert.equal(await complete('hi', {provider:'gemini', key:'k'}), 'ok');
   assert.equal(calls, GEMINI_MODELS.length + 1);
+});
+
+const reply = () => new Response(JSON.stringify({candidates:[{content:{parts:[{text:'ok'}]}}]}), {status:200});
+const stuck = signal => new Promise((_, reject) => signal.addEventListener('abort', () => reject(new DOMException('x', 'AbortError'))));
+
+test('a stuck model or a used-up quota moves on to the next model', async t => {
+  let calls = 0;
+  t.mock.method(globalThis, 'fetch', async (url, {signal}) => {
+    calls++;
+    if (calls === 1) return stuck(signal);
+    if (calls === 2) return new Response('{}', {status:429});
+    return reply();
+  });
+  assert.equal(await complete('hi', {provider:'gemini', key:'k', limit:40}), 'ok');
+  assert.equal(calls, 3);
+});
+
+test('stuck models never hold the candidate past twice the limit', async t => {
+  t.mock.method(globalThis, 'fetch', (url, {signal}) => stuck(signal));
+  const started = Date.now();
+  await assert.rejects(complete('hi', {provider:'gemini', key:'k', limit:60}), /timed out/);
+  assert.ok(Date.now() - started < 400);
+});
+
+test('choosing offline scoring stops at once without trying other models', async t => {
+  let calls = 0;
+  t.mock.method(globalThis, 'fetch', (url, {signal}) => { calls++; return stuck(signal); });
+  const stop = new AbortController();
+  setTimeout(() => stop.abort(), 20);
+  await assert.rejects(complete('hi', {provider:'gemini', key:'k', signal:stop.signal}));
+  assert.equal(calls, 1);
 });

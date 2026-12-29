@@ -162,7 +162,7 @@ $('#prefs').addEventListener('submit', event => {
   options = updated;
   setVideoLanguage(options.language);
   settings.close();
-  if (session) session.offline = false;
+  if (session) { session.offline = false; session.misses = 0; }
   header();
   setupForm?.updateOptions(options);
   announce('Settings saved. ' + (options.key?'AI':'Offline') + ' scoring.');
@@ -247,6 +247,12 @@ async function startVideo(current) {
 function fallback(error) {
   session.offline = true;
   session.notice = error.message + ' Switched to offline scoring for this interview.';
+}
+// One busy moment should not end AI scoring. Stop only for a bad key or two failures in a row.
+function missed(error) {
+  session.misses = (session.misses ?? 0) + 1;
+  if (session.misses > 1 || /API key/.test(error.message)) return fallback(error);
+  session.notice = error.message + ' This answer was scored offline. AI scoring will be tried again on your next answer.';
 }
 function requestOptions() {
   pending = new AbortController();
@@ -657,9 +663,10 @@ async function submit(skip = false, expired = false) {
     const request = requestOptions();
     try {
       feedback = await assess(question,answer,mayFollowUp(question),request);
+      session.misses = 0;
     } catch (err) {
       if (turn !== current) return;
-      if (!request.signal.aborted) fallback(err);
+      if (!request.signal.aborted) missed(err);
     }
     if (turn !== current) return;
     pending = null;
