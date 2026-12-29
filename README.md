@@ -8,7 +8,7 @@ Built for the GeeksforGeeks × OpenAI **Build with Codex** contest.
 
 **[▶ Try it live](https://vishnu25kk-ctrl.github.io/interview-pilot/)** · **[Watch the 75-second demo](docs/demo.mp4)** · no sign-up, works without an API key
 
-![InterviewPilot with a fictional nursing resume, detected experience, skills and interview settings](docs/screenshot.png)
+![InterviewPilot setup screen with sample resume loaded, mode tabs, hero badges and question stepper](docs/screenshot.png)
 
 ### Why it exists
 

@@ -1,0 +1,23 @@
+{
+  "name": "interview-pilot",
+  "version": "2.0.0",
+  "description": "Free AI mock interview platform — resume-based questions, voice & video, 4-dimension scoring",
+  "homepage": "https://vishnu25kk-ctrl.github.io/interview-pilot/",
+  "repository": "vishnu25kk-ctrl/interview-pilot",
+  "license": "MIT",
+  "author": "Vishnu S",
+  "scripts": {
+    "test": "node --test tests/",
+    "start": "python -m http.server 8000"
+  },
+  "keywords": [
+    "interview",
+    "mock-interview",
+    "ai",
+    "resume",
+    "practice",
+    "voice",
+    "video",
+    "scoring"
+  ]
+}

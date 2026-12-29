@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://vishnu25kk-ctrl.github.io/interview-pilot/
