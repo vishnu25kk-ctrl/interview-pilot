@@ -24,7 +24,7 @@ const announce = text => { $('#live').textContent = text; };
 
 function header() {
   const ai = options.key && !session?.offline;
-  $('nav').innerHTML = `<button class="brand" data-action="home">${icon('plane')}InterviewPilot</button>
+  $('nav').innerHTML = `<button class="brand" data-action="home">${icon('zap')}ZapInterview</button>
     ${busy() ? '' : `<div class="tabs">
     <button data-action="home" ${!['history','learn'].includes(view)?'aria-current="page"':''}>Practice</button>
     <button data-action="history" ${view === 'history'?'aria-current="page"':''}>${icon('history')}History</button>
@@ -40,7 +40,7 @@ function page(name, title, subtitle, body, notice = '') {
   setupForm = null;
   view = name;
   header();
-  document.title = 'InterviewPilot · ' + title;
+  document.title = 'ZapInterview · ' + title;
   main.className = name;
   main.innerHTML = `<div class="hero"><div class="wrap"><h1 tabindex="-1">${esc(title)}</h1>
     <p>${esc(subtitle)}</p></div></div>
@@ -145,7 +145,7 @@ function learnResults(plan) {
     <details class="learn-more"><summary>Big course sites: free or free to audit (${plan.more.length})</summary>
       <ul class="learn-list">${plan.more.map(link).join('')}</ul>
       <p class="muted small">These sites may ask for a free account. Choose "audit" or "free" to avoid paying.</p></details>
-    <p class="muted small">Courses marked "no ads" are free and ad-free. YouTube videos are free but YouTube may show ads; InterviewPilot does not control them. Links open in a new tab.</p>`;
+    <p class="muted small">Courses marked "no ads" are free and ad-free. YouTube videos are free but YouTube may show ads; ZapInterview does not control them. Links open in a new tab.</p>`;
 }
 function providerChange() {
   const gemini = prefs.provider.value === 'gemini';
@@ -306,7 +306,7 @@ function retry(questions, role) {
 
 function interviewerTile() {
   const face = loadFace();
-  return `<figure class="tile interviewer-tile">${face ? photoInterviewer(face) + '<figcaption>InterviewPilot AI</figcaption>' : interviewer()}</figure>`;
+  return `<figure class="tile interviewer-tile">${face ? photoInterviewer(face) + '<figcaption>ZapInterview AI</figcaption>' : interviewer()}</figure>`;
 }
 
 function starHelper() {
@@ -552,7 +552,7 @@ const actions = {
   home: () => busy() ? actions.exit() : home(),
   history: historyPage, learn:()=>learnPage(), settings:openSettings, close:()=>settings.close(),
   'remove-key':()=>{prefs.key.value='';prefs.key.focus();},
-  'clear-face':()=>{clearFace();showFace('Photo removed. The InterviewPilot AI tile is back.');$('#face-file').focus();},
+  'clear-face':()=>{clearFace();showFace('Photo removed. The ZapInterview AI tile is back.');$('#face-file').focus();},
   mic:toggleMic, skip:()=>submit(true), submit:()=>submit(),
   again:ask, next:()=>advance(), follow:()=>advance(true),
   // Long sessions (for example 500 questions) can stop after any answer and still get a full report.

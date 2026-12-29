@@ -1,6 +1,6 @@
-# Change request 2: features that make InterviewPilot stand out
+# Change request 2: features that make ZapInterview stand out
 
-Context: InterviewPilot is a static site (no build step, no backend). Plain ES modules in `js/`,
+Context: ZapInterview is a static site (no build step, no backend). Plain ES modules in `js/`,
 question bank in `data/questions.js`, styles in `css/app.css`, tests with `node --test tests/`.
 Read the existing code first and follow its style (small functions, `esc()` for every user or AI
 string put into HTML, accessible labels, works offline, works without an API key, Gemini optional).

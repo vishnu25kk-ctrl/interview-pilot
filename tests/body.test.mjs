@@ -70,10 +70,10 @@ test('brightness and motion from pixels', () => {
   assert.equal(Math.round(lumaStats(grey(140), first.luma).motion), 40);
 });
 
-test('interviewer tile shows the InterviewPilot AI name with animated parts', () => {
+test('interviewer tile shows the ZapInterview AI name with animated parts', () => {
   const html = interviewer();
   assert.match(html, /role="img"/);
-  assert.match(html, /InterviewPilot <em>AI<\/em>/);
+  assert.match(html, /ZapInterview <em>AI<\/em>/);
   assert.doesNotMatch(html, /Maya/);
   for (const part of ['brand-mark', 'ring', 'voice-bars']) assert.ok(html.includes(part), part);
 });

@@ -1,18 +1,18 @@
-# InterviewPilot
+# ZapInterview
 
 **Upload your resume. Get interviewed for the job you want.**
 
-InterviewPilot is a browser-based mock interview coach for any occupation or career stage. Practise timed questions by voice or text, get feedback on each answer and review your delivery. You can complete a tailored interview without an account or an API key.
+ZapInterview is a browser-based mock interview coach for any occupation or career stage. Practise timed questions by voice or text, get feedback on each answer and review your delivery. You can complete a tailored interview without an account or an API key.
 
 Built for the GeeksforGeeks × OpenAI **Build with Codex** contest.
 
 **[▶ Try it live](https://vishnu25kk-ctrl.github.io/interview-pilot/)** · **[Watch the 75-second demo](docs/demo.mp4)** · no sign-up, works without an API key
 
-![InterviewPilot setup screen with sample resume loaded, mode tabs, hero badges and question stepper](docs/screenshot.png)
+![ZapInterview setup screen with sample resume loaded, mode tabs, hero badges and question stepper](docs/screenshot.png)
 
 ### Why it exists
 
-Most people walk into interviews without ever hearing a real question out loud. Paid mock-interview tools cost money, focus on software jobs, and send your resume to their servers. InterviewPilot is free, works for **any job**, from nurse or teacher to sales rep or engineer, and keeps the resume in your browser.
+Most people walk into interviews without ever hearing a real question out loud. Paid mock-interview tools cost money, focus on software jobs, and send your resume to their servers. ZapInterview is free, works for **any job**, from nurse or teacher to sales rep or engineer, and keeps the resume in your browser.
 
 | Resume in, role detected | Tailored question | Instant feedback | Report |
 |---|---|---|---|
@@ -33,7 +33,7 @@ Most people walk into interviews without ever hearing a real question out loud. 
 - **Answer in your language:** speak in English (India, US or UK), Hindi, Tamil, Telugu, Kannada, Malayalam, Marathi or Bengali. With a Gemini key the answer is judged on meaning and feedback comes back in simple English.
 - **Any number of questions:** type anything from 1 to 1000, for example 500, and you get exactly that many. With a key, large sets are generated in batches with no repeats. Without a key, every different built-in and resume-based question comes first, then the rest return as labelled "Practice again" rounds in a new order. Stop after any answer with "Finish & see report".
 - **Learn for free:** a Learn page gives 30+ free links for any skill: ad-free courses from 40+ trusted sites (Microsoft Learn, Kaggle, Khan Academy, freeCodeCamp, MIT OpenCourseWare, Harvard CS50, NPTEL, SWAYAM, Cisco, Google, AWS and more), YouTube full courses, playlists, interview questions and projects in 29 listed languages or any language you type, official university and vendor YouTube channels, and free-to-audit courses on Coursera, edX and Class Central. Missing job skills and weak answers link straight to it.
-- **Video interview with body-language feedback:** turn on Video interview and the InterviewPilot AI interviewer asks each question aloud in a video-call layout next to your webcam. Face tracking (Google MediaPipe, running only in your browser) gives live hints and a body-language score for each answer: eye contact, face in view, centring, head steadiness, head level, smiling and lighting, with tips. No video is recorded or uploaded. If face tracking cannot load, a basic mode still checks lighting and movement. You can upload your own interviewer photo in Settings (kept only in your browser); the app picks the most natural voice your device has (for example Edge "Natural" or Chrome "Google" voices); and face tracking downloads in the background as soon as video mode is chosen.
+- **Video interview with body-language feedback:** turn on Video interview and the ZapInterview AI interviewer asks each question aloud in a video-call layout next to your webcam. Face tracking (Google MediaPipe, running only in your browser) gives live hints and a body-language score for each answer: eye contact, face in view, centring, head steadiness, head level, smiling and lighting, with tips. No video is recorded or uploaded. If face tracking cannot load, a basic mode still checks lighting and movement. You can upload your own interviewer photo in Settings (kept only in your browser); the app picks the most natural voice your device has (for example Edge "Natural" or Chrome "Google" voices); and face tracking downloads in the background as soon as video mode is chosen.
 - **Practice streak:** "🔥 3-day practice streak · 12 sessions · best score 7.4" keeps you coming back.
 
 ## Run locally
@@ -136,7 +136,7 @@ For a browser smoke test, upload [the fictional TXT resume](tests/fixtures/mira-
 
 ## Built with Codex
 
-InterviewPilot was built in a day with OpenAI Codex (`codex exec`) doing the implementation, and a human doing product direction, review and real-world testing.
+ZapInterview was built in a day with OpenAI Codex (`codex exec`) doing the implementation, and a human doing product direction, review and real-world testing.
 
 1. **Spec to working app.** The product was written up as [SPEC.md](SPEC.md): constraints (static site, no backend, works offline), features in priority order, and a quality bar. Codex turned it into native ES modules, a 64-question bank, the offline rubric, the interface and a Node test suite. It also checked the flow in Chromium from 360 px to desktop.
 2. **Change request: any job, resume first.** Testing showed the first version only served data roles. [CHANGE-1-ALL-JOBS.md](CHANGE-1-ALL-JOBS.md) asked Codex to rebuild around resume upload. It added in-browser PDF/DOCX parsing, role detection, 12 role packs (155 questions), resume templates and a resume deep-dive round, all with fictional test fixtures.
@@ -145,7 +145,7 @@ InterviewPilot was built in a day with OpenAI Codex (`codex exec`) doing the imp
    - The offline rubric only matched exact phrases, so a partly right answer scored 0. It now matches word variants and gives partial credit.
    - A resume pasted into the job field made the candidate's **name** the job title. Titles are now only taken from lines that read like one, and the resume box opens in the right place.
 
-4. **Change request: stand out from paid tools.** Comparing InterviewPilot with commercial interview coaches showed what candidates still pay for or cannot get at all. [CHANGE-2-UNIQUE.md](CHANGE-2-UNIQUE.md) asked Codex for six features: try again with score change, answer playback, resume-to-job match, a prep kit, Indian-language answers and a practice streak. Codex wrote them test-first. Review then found that its job matcher counted ordinary words such as "Summary" and "Highly" as skills, split "Machine Learning" and listed "BI" next to "Power BI". These were fixed with regression tests.
+4. **Change request: stand out from paid tools.** Comparing ZapInterview with commercial interview coaches showed what candidates still pay for or cannot get at all. [CHANGE-2-UNIQUE.md](CHANGE-2-UNIQUE.md) asked Codex for six features: try again with score change, answer playback, resume-to-job match, a prep kit, Indian-language answers and a practice streak. Codex wrote them test-first. Review then found that its job matcher counted ordinary words such as "Summary" and "Highly" as skills, split "Machine Learning" and listed "BI" next to "Power BI". These were fixed with regression tests.
 5. **Later additions with Claude Code.** After the Codex build, the video interview with body-language feedback, the Learn page of free courses and videos, sessions of up to 1000 questions and interface polish were built with the Claude Code AI assistant, with the same test-first approach and live browser checks.
 
 The result: 91 passing tests, a live site, and an app that a nurse, a teacher or a Power BI developer can each use in under a minute, in their own language.

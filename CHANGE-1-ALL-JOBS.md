@@ -1,4 +1,4 @@
-# Change request 1: InterviewPilot is for ALL jobs, driven by the uploaded resume
+# Change request 1: ZapInterview is for ALL jobs, driven by the uploaded resume
 
 The product must not be a Power BI / data-only tool. It is a mock-interview coach for ANY job
 (software engineer, nurse, sales, teacher, accountant, designer, customer support, marketing, mechanical engineer, fresher, etc.).

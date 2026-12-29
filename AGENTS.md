@@ -1,8 +1,8 @@
-# AGENTS.md — InterviewPilot AI Development Log
+# AGENTS.md — ZapInterview AI Development Log
 
 ## Project Overview
 
-**InterviewPilot** is a free, privacy-first AI mock interview platform that generates personalised interview questions from any uploaded resume, pasted job description, or manual role selection. It supports voice and text answers, real-time video interview with body-language feedback, AI-powered scoring across four dimensions, and spaced repetition review.
+**ZapInterview** is a free, privacy-first AI mock interview platform that generates personalised interview questions from any uploaded resume, pasted job description, or manual role selection. It supports voice and text answers, real-time video interview with body-language feedback, AI-powered scoring across four dimensions, and spaced repetition review.
 
 **Live Demo:** https://vishnu25kk-ctrl.github.io/interview-pilot/
 **Repository:** https://github.com/vishnu25kk-ctrl/interview-pilot

@@ -129,7 +129,7 @@ const quote = text => String(text).replace(/[<>]/g, ch=> ch === '<' ? '&lt;' : '
 
 export function markdown(session) {
   const s = summarise(session.results);
-  return ['# InterviewPilot report', [session.role,session.round,dateLabel(session.date)].filter(Boolean).join(' · '),
+  return ['# ZapInterview report', [session.role,session.round,dateLabel(session.date)].filter(Boolean).join(' · '),
     '## Overall score — '+s.score+'/10', scoreText(s.scores), deliveryText(s),
     '## Top 3 things to fix', s.fixes.map((f,i)=> (i+1)+'. '+f).join('\n'),
     '## Strongest answer', s.strongest ? quote(s.strongest.question.q+'\n'+s.strongest.answer) : 'No answers submitted.',
@@ -142,5 +142,5 @@ export function markdown(session) {
 }
 
 export function download(session) {
-  downloadMarkdown(markdown(session),'InterviewPilot-'+new Date(session.date).toISOString().slice(0,10));
+  downloadMarkdown(markdown(session),'ZapInterview-'+new Date(session.date).toISOString().slice(0,10));
 }

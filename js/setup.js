@@ -61,7 +61,7 @@ export function setup({level,count,round,video=false,canVideo=true}) {
     </div>
     <div id="mode-url" class="mode-content">
       <div class="url-paste-help">
-        <p><strong>How it works:</strong> Copy the job description from any job posting (Indeed, LinkedIn, Naukri, Glassdoor) and paste it below. InterviewPilot AI will generate interview questions tailored to that role.</p>
+        <p><strong>How it works:</strong> Copy the job description from any job posting (Indeed, LinkedIn, Naukri, Glassdoor) and paste it below. ZapInterview AI will generate interview questions tailored to that role.</p>
       </div>
       <div style="margin-top:16px">
         <label for="url-job-text">Paste job posting content</label>
@@ -123,7 +123,7 @@ function renderSheet(container, title, questions) {
     ${sheet.map((item,i)=>`<article><h3>${i+1}. ${esc(item.q)}</h3>
       <p><b>Correct answer</b> ${esc(item.modelAnswer)}</p>
       <p class="muted"><b>How to answer</b> ${esc(item.tip)}</p></article>`).join('')}`;
-  container.querySelector('#save-sheet').onclick = ()=>downloadMarkdown(studyMarkdown(title,sheet),'InterviewPilot-study-sheet');
+  container.querySelector('#save-sheet').onclick = ()=>downloadMarkdown(studyMarkdown(title,sheet),'ZapInterview-study-sheet');
 }
 
 // Keep the resume and inferred profile scoped to this instance of the setup form.

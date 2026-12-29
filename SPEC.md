@@ -1,4 +1,4 @@
-# InterviewPilot — build spec (for Codex)
+# ZapInterview — build spec (for Codex)
 
 An AI voice mock-interview coach for data/analytics job seekers (Power BI, SQL, Data Analyst, Data Engineer, HR rounds).
 Entry for the GeeksforGeeks x OpenAI "Build with Codex" contest. Must look polished and demo well in 2 minutes.

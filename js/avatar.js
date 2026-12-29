@@ -1,11 +1,11 @@
-// The interviewer tile in video mode: the InterviewPilot AI mark. CSS animates it: rings pulse and
+// The interviewer tile in video mode: the ZapInterview AI mark. CSS animates it: rings pulse and
 // voice bars move while a question is read aloud (.call.talking), and the mark glows gently while
 // the candidate answers (.call.listening).
 export function interviewer() {
-  return `<div class="avatar brand-avatar" role="img" aria-label="InterviewPilot AI, your interviewer">
+  return `<div class="avatar brand-avatar" role="img" aria-label="ZapInterview AI, your interviewer">
     <span class="brand-mark" aria-hidden="true"><i class="ring"></i><i class="ring r2"></i>
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 10 22 2l-5 20-6-6-3 3v-6zM8 13 22 2 11 16"/></svg></span>
-    <strong class="brand-name">InterviewPilot <em>AI</em></strong>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10"/></svg></span>
+    <strong class="brand-name">ZapInterview <em>AI</em></strong>
     <span class="voice-bars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
   </div>`;
 }
