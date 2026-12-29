@@ -156,15 +156,16 @@ async function tailorBatch(config, resume, job, options, asked) {
     Mixed:'Mix role-specific skills, situational judgement and behavioural STAR examples.',
     'Resume deep-dive':'Probe specific projects, responsibilities, decisions, skills and results from the resume. If absent, invite examples from work, study or volunteering.'
   }[config.round];
+  const companyContext = config.company ? `The candidate is preparing for an interview at ${config.company}. Tailor questions to ${config.company}'s domain, culture, and interview style where relevant.` : '';
   const prompt = `You are a mock interview coach for any occupation. ${boundaries}
 Generate exactly ${config.count} distinct ${config.round} questions for the confirmed role at experience level ${config.experience}.
-${instruction} Prioritise the confirmed role. Connect questions to the candidate’s own projects and skills
+${instruction} ${companyContext} Prioritise the confirmed role. Connect questions to the candidate's own projects and skills
 and to the job requirements where available. Never assume experience or invent facts about the candidate.
 ${config.gaps?.length && !asked.length ? 'Ask at least one question about a skill gap from gaps, how the candidate would learn it and relevant experience. Respect the selected round.' : ''}
 For behavioural questions set behavioural to true and use a STAR outline as the reference.
 Return JSON {"questions":[${schema}]} with 3-5 assessable key points per question.
 ${asked.length ? 'Do not repeat or rephrase any question in alreadyAsked; cover new topics, skills and situations.' : ''}
-Data: ${JSON.stringify({confirmedRole:config.title, resume, job, gaps:config.gaps ?? [], ...(asked.length && {alreadyAsked:asked.slice(-120)})})}`;
+Data: ${JSON.stringify({confirmedRole:config.title, resume, job, ...(config.company && {company:config.company}), gaps:config.gaps ?? [], ...(asked.length && {alreadyAsked:asked.slice(-120)})})}`;
   return validateQuestions(await complete(prompt, {...options, json:true}), config.count, config);
 }
 

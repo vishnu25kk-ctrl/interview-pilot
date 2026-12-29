@@ -144,8 +144,8 @@ function learnResults(plan) {
       <ul class="learn-list">${plan.channels.map(video).join('')}</ul></details>
     <details class="learn-more"><summary>Big course sites: free or free to audit (${plan.more.length})</summary>
       <ul class="learn-list">${plan.more.map(link).join('')}</ul>
-      <p class="muted small">These sites may ask for a free account. Choose “audit” or “free” to avoid paying.</p></details>
-    <p class="muted small">Courses marked “no ads” are free and ad-free. YouTube videos are free but YouTube may show ads; InterviewPilot does not control them. Links open in a new tab.</p>`;
+      <p class="muted small">These sites may ask for a free account. Choose "audit" or "free" to avoid paying.</p></details>
+    <p class="muted small">Courses marked "no ads" are free and ad-free. YouTube videos are free but YouTube may show ads; InterviewPilot does not control them. Links open in a new tab.</p>`;
 }
 function providerChange() {
   const gemini = prefs.provider.value === 'gemini';
@@ -309,9 +309,27 @@ function interviewerTile() {
   return `<figure class="tile interviewer-tile">${face ? photoInterviewer(face) + '<figcaption>InterviewPilot AI</figcaption>' : interviewer()}</figure>`;
 }
 
+function starHelper() {
+  return `<div class="star-helper" aria-label="STAR method guide">
+    <h3 class="star-title">${icon('sparkle')}Use the STAR method</h3>
+    <div class="star-steps">
+      <div class="star-step"><span class="star-letter">S</span><span><b>Situation</b> Set the scene — where, when, what project</span></div>
+      <div class="star-step"><span class="star-letter">T</span><span><b>Task</b> What was your goal or responsibility?</span></div>
+      <div class="star-step"><span class="star-letter">A</span><span><b>Action</b> What specific steps did you take?</span></div>
+      <div class="star-step"><span class="star-letter">R</span><span><b>Result</b> What was the outcome? Use numbers if you can.</span></div>
+    </div>
+  </div>`;
+}
+
+function difficultyTag(question) {
+  const d = question.difficulty ?? 2;
+  const label = d <= 1 ? 'Easy' : d >= 3 ? 'Hard' : 'Medium';
+  return `<span class="diff-tag diff-${label.toLowerCase()}">${label}</span>`;
+}
+
 function questionPanel(question) {
   return `<section class="panel interview-panel">
-    <div class="row question-meta"><span>${esc(question.category)}${question.repeat ? ' · Practice again' : ''}</span>
+    <div class="row question-meta"><span>${esc(question.category)}${question.repeat ? ' · Practice again' : ''} ${difficultyTag(question)}</span>
       <span class="timer" role="timer">${icon('clock')}<span id="remaining">${time(question.timeSec)}</span></span></div>
     <progress max="${question.timeSec}" value="${question.timeSec}" aria-label="Time remaining"></progress>
     ${session.video ? `<div class="call">
@@ -326,6 +344,7 @@ function questionPanel(question) {
       ${session.video ? '' : '<div class="orb" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>'}
       <h2 id="prompt">${esc(question.q)}</h2>
     </div>
+    ${question.behavioural ? starHelper() : ''}
     <div class="options inline-options">
       <label><input type="checkbox" id="read" ${session.read?'checked':''} ${canSpeak?'':'disabled'}>Read aloud</label>
       <label><input type="checkbox" id="hands" ${session.handsFree?'checked':''} ${canListen?'':'disabled'}>Hands-free · submit after 4s of silence</label>
@@ -482,7 +501,7 @@ function showPlayback() {
 function showFeedback(result) {
   const last = session.index === session.questions.length-1;
   const attempt = attemptLabel(session.results[session.index],result);
-  const notice = [result.expired?'Time’s up. Your current answer was submitted.':'',session.notice].filter(Boolean).join(' ');
+  const notice = [result.expired?'Time's up. Your current answer was submitted.':'',session.notice].filter(Boolean).join(' ');
   session.notice = '';
   session.followUp = result.followUp;
   if (result.followUp) session.followUpUsed = true;

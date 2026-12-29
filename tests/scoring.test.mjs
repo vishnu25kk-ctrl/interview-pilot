@@ -17,9 +17,11 @@ test('counts whole fillers, multi-word fillers and contractions', () => {
 test('pace uses speaking time and excludes typed words, even in a mixed answer', () => {
   assert.equal(wpm(60, 30), 120);
   assert.equal(wpm(12, 0), 0);
-  assert.deepEqual(delivery('I think so', 42, 90, 1, 2), {
-    words: 3, fillers: 1, seconds: 42, limit: 90, speechSeconds: 1, spokenWords: 2, wpm: 120
-  });
+  const d = delivery('I think so', 42, 90, 1, 2);
+  assert.deepEqual({words:d.words, fillers:d.fillers, seconds:d.seconds, limit:d.limit,
+    speechSeconds:d.speechSeconds, spokenWords:d.spokenWords, wpm:d.wpm},
+    {words: 3, fillers: 1, seconds: 42, limit: 90, speechSeconds: 1, spokenWords: 2, wpm: 120});
+  assert.equal(typeof d.confidence, 'number', 'delivery includes confidence score');
   assert.equal(delivery('Typing only', 45, 60).wpm, null);
 });
 

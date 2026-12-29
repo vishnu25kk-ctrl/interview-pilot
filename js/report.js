@@ -2,7 +2,7 @@ import {learnFor, learnTopic, videoLanguageFor} from './learn.js';
 import {bodyOverview} from './body.js';
 let videoLanguage = 'English';
 export const setVideoLanguage = code => { videoLanguage = videoLanguageFor(code); };
-import {dimensions, round1, wpm} from './scoring.js';
+import {dimensions, round1, wpm, confidence, confidenceLabel} from './scoring.js';
 import {radar} from './charts.js';
 import {escapeHTML as esc, time, icon, dateLabel, downloadMarkdown} from './ui.js';
 import {weakThreshold} from './storage.js';
@@ -11,7 +11,7 @@ function coaching(results, scores, stats) {
   const fixes = [];
   const gaps = results.flatMap((r,i) => r.missed.map(point => ({point, i, score:r.score}))).sort((a,b)=>a.score-b.score);
   if (results.some(r=>r.skipped)) fixes.push('Revisit skipped questions. Start with a definition or a concrete situation.');
-  if (gaps.length) fixes.push(`For question ${gaps[0].i + 1}, explain “${gaps[0].point}” and give an example.`);
+  if (gaps.length) fixes.push(`For question ${gaps[0].i + 1}, explain "${gaps[0].point}" and give an example.`);
   if (stats.words && stats.fillers / stats.words > .04) fixes.push('Replace filler words with a short pause before each new point.');
   if (stats.wpm > 170) fixes.push('Slow down and pause between your reasoning and your conclusion.');
   if (stats.wpm && stats.wpm < 95) fixes.push('Rehearse a concise opening to keep your speaking pace steady.');
@@ -31,13 +31,17 @@ export function summarise(results) {
   const scores = Object.fromEntries(dimensions.map(k=>[k, average(r=>r.scores[k])]));
   const stats = {words:sum('words'), fillers:sum('fillers'), seconds:sum('seconds'), limit:sum('limit'),
     wpm:sum('speechSeconds') && sum('spokenWords') ? wpm(sum('spokenWords'),sum('speechSeconds')) : null};
+  stats.confidence = confidence(stats);
   const strongest = results.filter(r=>!r.skipped && r.answer.trim()).sort((a,b)=>b.score-a.score)[0];
   return {score:average(r=>r.score), scores, strongest, ...stats, fixes:coaching(results,scores,stats)};
 }
 
 function stats(d) {
-  return `<dl class="stats">${[['Words',d.words],['Filler words',d.fillers],['WPM',d.wpm ?? 'Typed'],
-    ['Time used',time(d.seconds)+' / '+time(d.limit)]].map(([k,v])=>`<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>`;
+  const conf = d.confidence;
+  const items = [['Words',d.words],['Filler words',d.fillers],['WPM',d.wpm ?? 'Typed'],
+    ['Time used',time(d.seconds)+' / '+time(d.limit)]];
+  if (conf !== null && conf !== undefined) items.push(['Confidence', conf + '/10 · ' + confidenceLabel(conf)]);
+  return `<dl class="stats">${items.map(([k,v])=>`<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>`;
 }
 function dimensionsList(scores) {
   return `<dl class="stats dimensions">${dimensions.map(k=>`<div><dt>${k}</dt><dd>${scores[k]}<small> / 10</small></dd></div>`).join('')}</dl>`;

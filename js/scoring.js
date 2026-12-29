@@ -14,13 +14,27 @@ export function attemptLabel(best, current) {
   return `Attempt ${best.attempts} · ${current.score.toFixed(1)}/10 (${change > 0 ? '+' : ''}${change.toFixed(1)} since attempt 1)`;
 }
 
-export const countWords = text => text.match(/[\p{L}\p{N}][\p{L}\p{N}\p{M}]*(?:[-'’][\p{L}\p{N}\p{M}]+)*/gu)?.length ?? 0;
+export const countWords = text => text.match(/[\p{L}\p{N}][\p{L}\p{N}\p{M}]*(?:[-''][\p{L}\p{N}\p{M}]+)*/gu)?.length ?? 0;
 export const countFillers = text => text.match(/\b(?:um+|uh+|like|basically|actually|you\s+know|so)\b/gi)?.length ?? 0;
 export const wpm = (words, seconds) => seconds > 0 ? Math.round(words * 60 / seconds) : 0;
 
+export function confidence(d) {
+  if (!d.words) return null;
+  const fillerPenalty = Math.max(0, 10 - (d.fillers / d.words) * 120);
+  const pacePenalty = d.wpm === null ? 7 : d.wpm >= 110 && d.wpm <= 165 ? 10 : d.wpm > 165 ? Math.max(0, 10 - (d.wpm - 165) * 0.12) : Math.max(0, 10 - (110 - d.wpm) * 0.08);
+  const timePct = d.seconds / d.limit;
+  const timePenalty = timePct >= 0.3 && timePct <= 0.95 ? 10 : timePct > 0.95 ? 6 : Math.max(0, timePct * 30);
+  const substance = Math.min(10, d.words * 0.25);
+  return round1(fillerPenalty * 0.35 + pacePenalty * 0.3 + timePenalty * 0.15 + substance * 0.2);
+}
+
+export const confidenceLabel = score => score >= 8 ? 'High' : score >= 5.5 ? 'Moderate' : 'Low';
+
 export function delivery(text, seconds, limit, speechSeconds = 0, spokenWords = 0) {
-  return { words: countWords(text), fillers: countFillers(text), seconds: Math.round(seconds), limit,
+  const d = { words: countWords(text), fillers: countFillers(text), seconds: Math.round(seconds), limit,
     speechSeconds, spokenWords, wpm: speechSeconds && spokenWords ? wpm(spokenWords, speechSeconds) : null };
+  d.confidence = confidence(d);
+  return d;
 }
 
 // Only the curated bank contains regular expressions. Provider text is always literal.

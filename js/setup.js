@@ -53,6 +53,11 @@ export function setup({level,count,round,video=false,canVideo=true}) {
         <textarea id="job" name="job" rows="3" spellcheck="false" placeholder="e.g. Product Designer, or paste a full job description from Indeed, LinkedIn, Naukri…"></textarea>
       </div>
     </div>
+    <div class="company-row">
+      <label for="company">${icon('building')}Target company <span class="tag">Optional</span></label>
+      <input type="text" id="company" name="company" maxlength="80" placeholder="e.g. Google, TCS, Infosys, Amazon" spellcheck="false" list="company-list">
+      <datalist id="company-list">${['Google','Amazon','Microsoft','Apple','Meta','TCS','Infosys','Wipro','HCL','Accenture','Deloitte','IBM','Cognizant','Capgemini','Oracle','SAP','Salesforce','Adobe','Netflix','Uber','Flipkart','Zoho','Freshworks','Swiggy','PhonePe'].map(c=>`<option value="${c}">`).join('')}</datalist>
+    </div>
     </div>
     <div id="mode-url" class="mode-content">
       <div class="url-paste-help">
@@ -207,14 +212,15 @@ export function bindSetup(form, options, start) {
     prep.disabled = !chosen || Boolean(upload);
     const pack = manual ? role.value : packFor(chosen);
     const level = levels.indexOf(experience.value)+1;
+    const company = find('#company')?.value.trim() || '';
     config = {role:pack, title:chosen || 'General interview', level, experience:experience.value,
-      count:clampCount(count.value),round:round.value,gaps:profile.gaps};
+      count:clampCount(count.value),round:round.value,gaps:profile.gaps, company};
     questions = selectQuestions(config, profile);
     form.querySelectorAll('[data-count]').forEach(chip=>chip.setAttribute('aria-pressed', String(Number(chip.dataset.count) === config.count)));
     const note = find('#count-note');
     const different = uniqueCount(questions);
     note.hidden = different >= config.count || Boolean(options.key);
-    note.textContent = `You will get all ${config.count} questions. Without an AI key, ${different} are different and the rest come back as “Practice again” rounds in a new order. Add a free Gemini key in Settings to get ${config.count} different questions.`;
+    note.textContent = `You will get all ${config.count} questions. Without an AI key, ${different} are different and the rest come back as "Practice again" rounds in a new order. Add a free Gemini key in Settings to get ${config.count} different questions.`;
     const minutes = Math.ceil(questions.reduce((total,q)=>total+q.timeSec,0)/60);
     find('#duration').textContent = 'About ' + duration(minutes);
     find('#preview').hidden = !hasText() && role.value !== 'other' && !editedTitle;

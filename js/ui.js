@@ -32,7 +32,8 @@ const icons = {
   check:'<path d="M20 6 9 17l-5-5"/>',
   sparkle:'<path d="M12 2v4m0 12v4m10-10h-4M6 12H2m15.1-5.1-2.8 2.8M9.7 14.3l-2.8 2.8m0-10.2 2.8 2.8m4.6 4.6 2.8 2.8"/>',
   brain:'<path d="M12 2a4 4 0 0 0-4 4v1a3 3 0 0 0-3 3v1a4 4 0 0 0 1 7.9A5 5 0 0 0 12 22a5 5 0 0 0 6-3.1A4 4 0 0 0 19 11v-1a3 3 0 0 0-3-3V6a4 4 0 0 0-4-4z"/>',
-  globe:'<circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>'
+  globe:'<circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>',
+  building:'<path d="M6 22V2h12v20M6 6h-4v16h4M18 6h4v16h-4M10 6h4M10 10h4M10 14h4M10 18h4"/>'
 };
 export function icon(name) {
   return `<svg aria-hidden="true" class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${icons[name]}</svg>`;
