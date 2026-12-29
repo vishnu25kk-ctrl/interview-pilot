@@ -501,7 +501,7 @@ function showPlayback() {
 function showFeedback(result) {
   const last = session.index === session.questions.length-1;
   const attempt = attemptLabel(session.results[session.index],result);
-  const notice = [result.expired?'Time's up. Your current answer was submitted.':'',session.notice].filter(Boolean).join(' ');
+  const notice = [result.expired?'Time\'s up. Your current answer was submitted.':'',session.notice].filter(Boolean).join(' ');
   session.notice = '';
   session.followUp = result.followUp;
   if (result.followUp) session.followUpUsed = true;
