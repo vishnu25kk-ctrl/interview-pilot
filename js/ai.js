@@ -34,7 +34,7 @@ export async function complete(prompt, {json = false, provider, key, signal} = {
   async function request(endpoint) {
   const headers = {'Content-Type':'application/json', ...(gemini ? {'x-goog-api-key':key} : {Authorization:'Bearer ' + key})};
   const body = gemini
-    ? { contents:[{parts:[{text:prompt}]}], generationConfig:{temperature:.3, ...(json && {responseMimeType:'application/json'})} }
+    ? { contents:[{parts:[{text:prompt}]}], generationConfig:{...(json && {responseMimeType:'application/json'})} }
     : { model:'gpt-4.1-mini', messages:[{role:'user',content:prompt}], temperature:.3,
         ...(json && {response_format:{type:'json_object'}}) };
   const controller = new AbortController();
@@ -66,7 +66,7 @@ export async function complete(prompt, {json = false, provider, key, signal} = {
 
 export let RETRY_WAIT_MS = 2500;
 export const setRetryWait = ms => { RETRY_WAIT_MS = ms; };
-export const GEMINI_MODELS = ['gemini-3.5-flash-lite', 'gemini-flash-latest', 'gemini-3.5-flash'];
+export const GEMINI_MODELS = ['gemini-3.5-flash-lite', 'gemini-flash-latest', 'gemini-3.6-flash'];
 export const geminiEndpoint = model => `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
 
 const valid = (v, max = 3000) => typeof v === 'string' && v.trim().length > 0 && v.length <= max;
@@ -127,6 +127,9 @@ Data: ${JSON.stringify({resume,job})}`;
     skills:data.skills.slice(0,8), highlights:data.highlights.slice(0,5)};
 }
 
+// If the AI returned fewer questions than requested, built-in ones fill the gap.
+export const topUp = (list, spare, count) => list.concat(spare.slice(0, Math.max(0, count - list.length)));
+
 export const BATCH = 20;
 export async function tailor(config, resume, job, options) {
   const all = [], seen = new Set();
@@ -137,7 +140,8 @@ export async function tailor(config, resume, job, options) {
     try {
       batch = await tailorBatch({...config, count:size}, resume, job, options, all.map(q => q.q));
     } catch (err) {
-      if (options?.signal?.aborted || ++failures > 2 || !all.length) throw err;
+      if (options?.signal?.aborted || !all.length) throw err;
+      if (++failures > 2) break;
       continue;
     }
     const fresh = batch.filter(q => !seen.has(q.q.toLowerCase()) && seen.add(q.q.toLowerCase()));
@@ -166,7 +170,13 @@ For behavioural questions set behavioural to true and use a STAR outline as the 
 Return JSON {"questions":[${schema}]} with 3-5 assessable key points per question.
 ${asked.length ? 'Do not repeat or rephrase any question in alreadyAsked; cover new topics, skills and situations.' : ''}
 Data: ${JSON.stringify({confirmedRole:config.title, resume, job, ...(config.company && {company:config.company}), gaps:config.gaps ?? [], ...(asked.length && {alreadyAsked:asked.slice(-120)})})}`;
-  return validateQuestions(await complete(prompt, {...options, json:true}), config.count, config);
+  const data = await complete(prompt, {...options, json:true});
+  const rows = data?.questions ?? data;
+  if (!Array.isArray(rows)) invalid();
+  // Keep the good questions when a few are malformed or missing; tailor() asks again for the rest.
+  const good = rows.flatMap(row => { try { return validateQuestions([row], 1, config); } catch { return []; } });
+  if (!good.length) invalid();
+  return good.slice(0, config.count);
 }
 
 // Conservative backstop to the grounding prompt. Only the candidate can

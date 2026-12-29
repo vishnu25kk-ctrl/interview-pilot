@@ -616,7 +616,34 @@ function pick(pool, level, count) {
     .sort((a,b) => a.rank-b.rank).slice(0,count).map(entry=>entry.item);
 }
 
+// Without an AI key, a target company still gets its own questions.
+function companyQuestions({company, title, round, level, count}) {
+  if (!company || count < 2) return [];
+  const role = title && title !== 'General interview' ? title : 'this';
+  const shared = {role:'generic', category:'Company fit', difficulty:level, behavioural:false, timeSec:90};
+  const list = [{...shared, id:'company-why',
+    q:`Why do you want to work at ${company}, and what do you know about the company?`,
+    keyPoints:['product|service|customer|client|business|industry|project', 'value|culture|mission|reputation|people|learning|training|growth',
+      'my experience|my skills|I built|I worked|I led|I learned|I studied|contribute|help'],
+    pointLabels:['What the company does','What attracts you to it','What you would contribute'],
+    tip:'Read the company website and one recent news story first. Link one real fact to your own experience.',
+    modelAnswer:`I want to work at ${company} because [one specific product, project or value you admire]. I read that [a recent fact from the company website or news], and that matters to me because [your reason]. In my own work I [a relevant example], so I can contribute by [how you would help]. I also want to grow in [a skill], and ${company} is a good place to do that because [evidence].`}];
+  if (count >= 6 && round !== 'HR') list.push({...shared, id:'company-first',
+    q:`Imagine you join ${company} in ${role === 'this' ? 'this role' : `the ${role} role`}. What would you focus on in your first 90 days?`,
+    keyPoints:['learn|understand|listen|meet|ask|read', 'priority|priorities|goal|expectation|plan|small|quick win', 'feedback|measure|review|result|progress|check'],
+    pointLabels:['Learning the team and work','Clear priorities','How you would check progress'],
+    tip:'Split it into learning, a first small delivery, and a review with your manager.',
+    modelAnswer:`In the first 30 days at ${company} I would learn: meet the team, read the documentation and understand what customers need. By day 60 I would agree priorities with my manager and deliver one small, useful piece of work, such as [example]. By day 90 I would own [a responsibility], ask for feedback and measure progress against the goals we set.`});
+  return list;
+}
+
 export function selectQuestions(config, profile = {}) {
+  const company = companyQuestions(config);
+  if (!company.length) return selectRole(config, profile);
+  return [...company, ...selectRole({...config, count:config.count - company.length}, profile)];
+}
+
+function selectRole(config, profile) {
   const base = selectBase(config, profile);
   if (base.length >= config.count) return base.slice(0, config.count);
   // Long sessions: add the remaining unique questions, closest to the role first.

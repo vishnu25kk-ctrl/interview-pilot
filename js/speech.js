@@ -68,11 +68,12 @@ export function pickVoice(voices = []) {
 }
 
 export function speak(text, onDone, localOnly = false) {
-  let ended = false;
+  let ended = false, limit;
   function finish(notice = '') {
     if (ended) return;
     ended = true;
     clearTimeout(watchdog);
+    clearTimeout(limit);
     onDone(notice);
   }
   function stop(notice) {
@@ -99,7 +100,11 @@ export function speak(text, onDone, localOnly = false) {
       if (voice) { utterance.voice = voice; utterance.lang = voice.lang; }
     }
     utterance.rate = 0.97;
-    utterance.onstart = () => clearTimeout(watchdog);
+    utterance.onstart = () => {
+      clearTimeout(watchdog);
+      // Browsers sometimes never report the end of a long sentence. Allow ample reading time, then move on.
+      if (!ended) limit = setTimeout(() => stop(), 4000 + text.length * 120);
+    };
     utterance.onend = () => finish();
     utterance.onerror = () => finish('Read aloud stopped. You can still answer.');
     speechSynthesis.speak(utterance);

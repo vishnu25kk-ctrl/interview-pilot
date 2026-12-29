@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {listen} from '../js/speech.js';
+import {tailor, topUp} from '../js/ai.js';
+import {listen, speak} from '../js/speech.js';
 import {countWords, answerMethod, delivery, offlineFollowUp, offlineScore} from '../js/scoring.js';
 import {selectQuestions} from '../data/questions.js';
 import {requestCamera} from '../js/body.js';
@@ -108,4 +109,37 @@ test('each answer is labelled as voice, typed or both, and the report counts the
   const session = {role:'Data Analyst',round:'Technical',date:0,results};
   assert.match(report(session),/data-method="typed"/);
   assert.match(markdown(session),/Answers: 2 by voice/);
+});
+
+test('a target company gets its own questions without an AI key, and the count stays exact', () => {
+  for (const round of ['Technical','HR','Mixed','Resume deep-dive']) for (const count of [1,2,8,300]) {
+    const set = selectQuestions({role:'data',title:'Data Analyst',round,count,level:2,company:'TCS'},{skills:[],highlights:[],gaps:[]});
+    assert.equal(set.length,count);
+    assert.equal(set.some(q=>/TCS/.test(q.q)),count > 1);
+  }
+});
+
+test('reading aloud moves on when the browser never reports the end', async t => {
+  t.mock.timers.enable({apis:['setTimeout']});
+  const saved = [globalThis.speechSynthesis, globalThis.SpeechSynthesisUtterance];
+  t.after(() => { [globalThis.speechSynthesis, globalThis.SpeechSynthesisUtterance] = saved; });
+  globalThis.SpeechSynthesisUtterance = class {};
+  globalThis.speechSynthesis = {getVoices:()=>[], cancel() {}, speak:u=>u.onstart()};
+  let done = 0;
+  speak('Short question?',()=>{ done++; });
+  t.mock.timers.tick(5000);
+  assert.equal(done,0);
+  t.mock.timers.tick(1000);
+  assert.equal(done,1);
+});
+
+test('one malformed AI question does not discard the good ones', async t => {
+  const row = i=>({q:`Question ${i}?`,category:'Topic',keyPoints:i ? ['a point','b point'] : ['only one'],modelAnswer:'Answer',timeSec:90});
+  let calls = 0;
+  t.mock.method(globalThis,'fetch',async () => new Response(JSON.stringify({candidates:[{content:{parts:[{text:
+    JSON.stringify({questions:calls++ ? [row(9)] : [0,1,2].map(row)})}]}}]})));
+  const list = await tailor({role:'data',title:'Data Analyst',round:'Mixed',level:2,experience:'2–5 yrs',count:3},'','',{provider:'gemini',key:'k'});
+  assert.deepEqual(list.map(q=>q.q),['Question 1?','Question 2?','Question 9?']);
+  assert.equal(calls,2);
+  assert.equal(topUp(list.slice(0,1),[{q:'x'},{q:'y'}],2).length,2);
 });

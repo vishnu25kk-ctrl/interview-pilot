@@ -4,7 +4,7 @@ import {loadProgress, practiceLine} from './storage.js';
 import {readResume} from './resume.js';
 import {localProfile, levelFor, packFor, packs} from './roles.js';
 import {jobMatch} from './match.js';
-import {detectProfile, tailor} from './ai.js';
+import {detectProfile, tailor, topUp} from './ai.js';
 import {pitch, improvePitch, interviewerQuestions, studySheet, studyMarkdown} from './prep.js';
 import {selectQuestions, uniqueCount} from '../data/questions.js';
 
@@ -54,11 +54,6 @@ export function setup({level,count,round,feedback='each',video=false,canVideo=tr
         <textarea id="job" name="job" rows="3" spellcheck="false" placeholder="e.g. Product Designer, or paste a full job description from Indeed, LinkedIn, Naukri…"></textarea>
       </div>
     </div>
-    <div class="company-row">
-      <label for="company">${icon('building')}Target company <span class="tag">Optional</span></label>
-      <input type="text" id="company" name="company" maxlength="80" placeholder="e.g. Google, TCS, Infosys, Amazon" spellcheck="false" list="company-list">
-      <datalist id="company-list">${['Google','Amazon','Microsoft','Apple','Meta','TCS','Infosys','Wipro','HCL','Accenture','Deloitte','IBM','Cognizant','Capgemini','Oracle','SAP','Salesforce','Adobe','Netflix','Uber','Flipkart','Zoho','Freshworks','Swiggy','PhonePe'].map(c=>`<option value="${c}">`).join('')}</datalist>
-    </div>
     </div>
     <div id="mode-url" class="mode-content">
       <div class="url-paste-help">
@@ -75,6 +70,11 @@ export function setup({level,count,round,feedback='each',video=false,canVideo=tr
     </div>
     <div id="mode-manual" class="mode-content">
       <p class="muted" style="margin-bottom:14px">Jump straight into practice. Choose a role and customise your session below — no resume needed.</p>
+    </div>
+    <div class="company-row">
+      <label for="company">${icon('building')}Target company <span class="tag">Optional</span></label>
+      <input type="text" id="company" name="company" maxlength="80" placeholder="e.g. Google, TCS, Infosys, Amazon" spellcheck="false" list="company-list">
+      <datalist id="company-list">${['Google','Amazon','Microsoft','Apple','Meta','TCS','Infosys','Wipro','HCL','Accenture','Deloitte','IBM','Cognizant','Capgemini','Oracle','SAP','Salesforce','Adobe','Netflix','Uber','Flipkart','Zoho','Freshworks','Swiggy','PhonePe'].map(c=>`<option value="${c}">`).join('')}</datalist>
     </div>
     <p id="upload-note" class="small muted">${icon('lock')}<span></span></p>
     <p id="file-error" role="alert"></p>
@@ -129,14 +129,14 @@ function renderSheet(container, title, questions) {
 }
 
 // Keep the resume and inferred profile scoped to this instance of the setup form.
-export function bindSetup(form, options, start) {
+export function bindSetup(form, options, start, draft) {
   const find = selector=>form.querySelector(selector);
-  const {role,experience,count,round,resume,job} = form.elements;
+  const {role,experience,count,round,resume,job,company} = form.elements;
   const title = find('#title'), file = find('#resume-file'), zone = find('#dropzone');
   const status = find('#analysis span'), local = find('#local'), error = find('#file-error');
   const prep = find('#prep'), kit = form.nextElementSibling;
   let profile, config, questions, request, upload, editedTitle = false, editedLevel = false;
-  let failure, analysing, plan, sampleJob = false;
+  let failure, analysing, plan, sampleJob = false, mode = 'resume', stash;
   const initialLevel = experience.value;
   const hasText = ()=>Boolean(resume.value.trim() || job.value.trim());
 
@@ -186,7 +186,7 @@ export function bindSetup(form, options, start) {
       render();
     };
     current.ready = tailor(config,resume.value.trim(),job.value.trim(),opts).then(list=>{
-      if (!opts.signal.aborted) current.questions = list;
+      if (!opts.signal.aborted) current.questions = topUp(list,questions,config.count);
     }).catch(err=>{
       if (opts.signal.aborted) return;
       current.failure = err;
@@ -214,9 +214,8 @@ export function bindSetup(form, options, start) {
     prep.disabled = !chosen || Boolean(upload);
     const pack = manual ? role.value : packFor(chosen);
     const level = levels.indexOf(experience.value)+1;
-    const company = find('#company')?.value.trim() || '';
     config = {role:pack, title:chosen || 'General interview', level, experience:experience.value,
-      count:clampCount(count.value),round:round.value,feedback:form.elements.feedback.value,gaps:profile.gaps, company};
+      count:clampCount(count.value),round:round.value,feedback:form.elements.feedback.value,gaps:profile.gaps, company:company.value.trim()};
     questions = selectQuestions(config, profile);
     form.querySelectorAll('[data-count]').forEach(chip=>chip.setAttribute('aria-pressed', String(Number(chip.dataset.count) === config.count)));
     const note = find('#count-note');
@@ -336,9 +335,11 @@ export function bindSetup(form, options, start) {
       ? 'Your resume stays in this browser except when sent to ' + (next.provider==='gemini' ? 'Gemini' : 'OpenAI') + ' for AI analysis and questions. Remove personal details before uploading. Resume text is never saved in history.'
       : 'Your resume stays in this browser unless you enable an AI provider in Settings. Resume text is never saved in history.';
     if (profile && next.key === options.key && next.provider === options.provider) return;
+    // A restored draft is analysed again only when the interview starts.
+    const first = !profile;
     options = next;
     resetAnalysis();
-    analyse();
+    if (!first) analyse();
   }
 
   find('#paste').onclick = ()=>pasteBox(find('#resume-box').hidden);
@@ -428,8 +429,45 @@ export function bindSetup(form, options, start) {
     if (!form.isConnected || current !== plan || upload) return;
     start(config,current?.questions ?? questions,resume.value.trim(),job.value.trim(),current?.failure ?? failure,Boolean(current));
   };
+  const urlJob = find('#url-job-text'), urlResume = find('#url-resume-text');
+  const put = (field, value) => { field.value = value; field.dispatchEvent(new Event('input',{bubbles:true})); };
+  function showMode(next) {
+    if (next === mode) return;
+    // Quick practice needs no resume, so set it aside and bring it back with the other tabs.
+    if (next === 'manual') {
+      stash = {resume:resume.value, job:job.value};
+      put(resume,'');
+      put(job,'');
+    } else if (stash) {
+      const {resume:text, job:posting} = stash;
+      stash = null;
+      put(resume,text);
+      put(job,posting);
+    }
+    mode = next;
+    urlJob.value = job.value;
+    urlResume.value = resume.value;
+    form.querySelectorAll('.mode-tab').forEach(tab=>tab.setAttribute('aria-selected',String(tab.dataset.mode === mode)));
+    form.querySelectorAll('.mode-content').forEach(content=>content.classList.toggle('active',content.id === 'mode-'+mode));
+  }
+  form.querySelectorAll('.mode-tab').forEach(tab=>{ tab.onclick = ()=>showMode(tab.dataset.mode); });
+  urlJob.oninput = ()=>put(job,urlJob.value);
+  urlResume.oninput = ()=>put(resume,urlResume.value);
+  company.addEventListener('input',refresh);
+
+  // Text typed here survives a visit to another page. It stays in memory and is never saved.
+  const kept = ['resume','job','company','role','experience','round','feedback','count'];
+  if (draft) {
+    for (const name of kept) form.elements[name].value = draft[name];
+    ({editedTitle, editedLevel, sampleJob} = draft);
+    if (editedTitle) title.value = draft.title;
+    if (resume.value.trim()) fileStatus('Your resume is still here.');
+  }
   updateOptions(options);
-  return {updateOptions,dispose:()=>{ request?.abort(); plan?.controller.abort(); }};
+  if (draft) showMode(draft.mode);
+  const takeDraft = ()=>({...Object.fromEntries(kept.map(name=>[name,form.elements[name].value])), ...stash,
+    title:title.value, editedTitle, editedLevel, sampleJob, mode});
+  return {updateOptions,draft:takeDraft,dispose:()=>{ request?.abort(); plan?.controller.abort(); }};
 }
 
 export function progress(full = true) {

@@ -88,7 +88,7 @@ The data pack retains the original 48 specialist questions. Set a more specific 
 ## Optional AI scoring
 
 1. Sign in to [Google AI Studio](https://aistudio.google.com/apikey). Create a free API key using a new or existing eligible project, following [Google’s key guide](https://ai.google.dev/gemini-api/docs/api-key). Check [free-tier availability and pricing](https://ai.google.dev/gemini-api/docs/pricing) for your account before use.
-2. In **Settings**, leave **Google Gemini** selected, paste the key and save. The app requests `gemini-3.5-flash-lite` (falling back to `gemini-flash-latest` and `gemini-3.5-flash` if a model is busy or retired) through the REST [generateContent endpoint](https://ai.google.dev/api/generate-content).
+2. In **Settings**, leave **Google Gemini** selected, paste the key and save. The app requests `gemini-3.5-flash-lite` (falling back to `gemini-flash-latest` and `gemini-3.6-flash` if a model is busy or retired) through the REST [generateContent endpoint](https://ai.google.dev/api/generate-content).
 3. To use OpenAI instead, select **OpenAI** and save your own [API key](https://platform.openai.com/api-keys). The app calls [GPT-4.1 mini](https://developers.openai.com/api/docs/models/gpt-4.1-mini) through Chat Completions. Provider charges and quotas may apply.
 
 The badge changes to **AI scoring** when a key is saved. The app makes one structured profile request for the current resume and optional job, then a separate request at interview start for the selected number of questions. Changing the source text can trigger a new analysis. Changing the role, round or question count reuses the profile. A manual role selection takes priority over the AI suggestion.

@@ -1,4 +1,4 @@
-import {assess, tailor} from './ai.js';
+import {assess, tailor, topUp} from './ai.js';
 import {answerMethod, attemptLabel, bestAttempt, countWords, delivery, offlineFollowUp, offlineScore} from './scoring.js';
 import {answerAudio, canListen, canSpeak, languages, listen, meter, speak} from './speech.js';
 import {loadSettings, saveSettings, loadProgress, saveSession, clearProgress, pauses, weakThreshold} from './storage.js';
@@ -19,7 +19,7 @@ prefs.pause.innerHTML = pauses.map(n=>`<option value="${n}">${n} seconds</option
 let options = loadSettings();
 setVideoLanguage(options.language);
 let defaults = {level:2, count:8, round:'Mixed', feedback:'each'};
-let session, turn, pending, view, confirmation, setupForm, playback;
+let session, turn, pending, view, confirmation, setupForm, playback, draft;
 const sessionViews = ['ready','interview','feedback','loading'];
 const busy = () => sessionViews.includes(view);
 const announce = text => { $('#live').textContent = text; };
@@ -39,6 +39,7 @@ function header() {
 function page(name, title, subtitle, body, notice = '') {
   if (!sessionViews.includes(name)) closeCamera();
   if (name !== 'ready') closeMicCheck();
+  if (setupForm) draft = setupForm.draft();
   setupForm?.dispose();
   setupForm = null;
   view = name;
@@ -61,31 +62,7 @@ function home() {
   page('practice', 'Practise your next interview', 'Speak your answers out loud. Get clear feedback on what you said and how you said it.',
     setup({...defaults, video:canVideo && options.video, canVideo}));
   if (canVideo && options.video) preloadTracking();
-  setupForm = bindSetup($('#setup'),options,start);
-  // Bind mode tabs
-  const tabs = document.querySelectorAll('.mode-tab');
-  tabs.forEach(tab => {
-    tab.addEventListener('click', () => {
-      tabs.forEach(t => t.setAttribute('aria-selected', 'false'));
-      tab.setAttribute('aria-selected', 'true');
-      document.querySelectorAll('.mode-content').forEach(c => c.classList.remove('active'));
-      const target = document.getElementById('mode-' + tab.dataset.mode);
-      if (target) target.classList.add('active');
-      // Sync URL-mode inputs to main resume/job fields
-      if (tab.dataset.mode === 'url') {
-        const urlJobText = $('#url-job-text');
-        const urlResumeText = $('#url-resume-text');
-        if (urlJobText?.value && !$('#job').value) $('#job').value = urlJobText.value;
-        if (urlResumeText?.value && !$('#resume').value) {
-          $('#resume').value = urlResumeText.value;
-          $('#resume-box').hidden = false;
-        }
-      }
-    });
-  });
-  // Sync URL mode inputs to main fields on change
-  document.getElementById('url-job-text')?.addEventListener('input', e => { $('#job').value = e.target.value; $('#job').dispatchEvent(new Event('input', {bubbles:true})); });
-  document.getElementById('url-resume-text')?.addEventListener('input', e => { $('#resume').value = e.target.value; $('#resume-box').hidden = false; $('#resume').dispatchEvent(new Event('input', {bubbles:true})); });
+  setupForm = bindSetup($('#setup'),options,start,draft);
 }
 function historyPage() {
   session = null;
@@ -275,7 +252,7 @@ function requestOptions() {
 
 async function start(config, questions, resume, job, failure, prepared) {
   defaults = {level:config.level, count:config.count, round:config.round, feedback:config.feedback};
-  begin(questions,config.title,config.round,config.feedback);
+  begin(questions,config.company ? config.title+' at '+config.company : config.title,config.round,config.feedback);
   if (failure) fallback(failure);
   else if (options.key && !prepared) {
     page('loading','Preparing your interview',config.title,
@@ -286,7 +263,7 @@ async function start(config, questions, resume, job, failure, prepared) {
       const tailored = await tailor(config, resume, job, {...request,
         onProgress:(done,total)=>{ if (status && total > 20) status.textContent = `Creating questions… ${done} of ${total}`; }});
       if (request.signal.aborted) return;
-      session.questions = tailored;
+      session.questions = topUp(tailored,questions,config.count);
     } catch (err) {
       if (request.signal.aborted) return;
       fallback(err);
@@ -786,5 +763,7 @@ main.addEventListener('change',event=>{
     try { saveSettings(options); } catch { /* The choice still applies to this visit. */ }
   }
 });
+// Refreshing or closing the tab would lose the answers, so let the browser ask first.
+window.addEventListener('beforeunload',event=>{ if (view === 'interview' || view === 'feedback') event.preventDefault(); });
 window.addEventListener('pagehide',()=>{setupForm?.dispose(); closeMicCheck(); if (busy()) exitSession();});
 home();
