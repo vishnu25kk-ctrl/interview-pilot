@@ -142,9 +142,22 @@ function loadLandmarker() {
   return landmarkerPromise;
 }
 
+// A camera that was just released can be reported as missing or busy for a moment, so try again
+// briefly. A blocked permission is final.
+export async function requestCamera(attempts = 4, wait = 500) {
+  for (let left = attempts - 1; ; left--) {
+    try {
+      return await navigator.mediaDevices.getUserMedia({video:{width:{ideal:640}, height:{ideal:480}, facingMode:'user'}, audio:false});
+    } catch (error) {
+      if (error.name === 'NotAllowedError' || left <= 0) throw error;
+      await new Promise(resolve => setTimeout(resolve, wait));
+    }
+  }
+}
+
 // Webcam + tracker for one interview. attach() a fresh <video> after each page render.
 export async function openCamera({onLive = () => {}, onMode = () => {}} = {}) {
-  const stream = await navigator.mediaDevices.getUserMedia({video:{width:{ideal:640}, height:{ideal:480}, facingMode:'user'}, audio:false});
+  const stream = await requestCamera();
   let video = null, landmarker = null, mode = 'loading', timer = null, previous = null, recording = false, samples = [], lastTime = -1;
   const canvas = document.createElement('canvas');
   canvas.width = 64; canvas.height = 48;

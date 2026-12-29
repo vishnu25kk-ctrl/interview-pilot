@@ -8,21 +8,21 @@ Built for the GeeksforGeeks × OpenAI **Build with Codex** contest.
 
 **[▶ Try it live](https://vishnu25kk-ctrl.github.io/interview-pilot/)** · **[Watch the 75-second demo](docs/demo.mp4)** · no sign-up, works without an API key
 
-![ZapInterview setup screen with sample resume loaded, mode tabs, hero badges and question stepper](docs/screenshot.png)
+![ZapInterview setup screen](docs/screenshot.png)
 
 ### Why it exists
 
 Most people walk into interviews without ever hearing a real question out loud. Paid mock-interview tools cost money, focus on software jobs, and send your resume to their servers. ZapInterview is free, works for **any job**, from nurse or teacher to sales rep or engineer, and keeps the resume in your browser.
 
-| Resume in, role detected | Tailored question | Instant feedback | Report |
+| Resume in, role detected | Tailored question | Feedback | Report |
 |---|---|---|---|
-| ![Detected role and skills](docs/gallery/2-resume-detected.png) | ![Resume-based question](docs/gallery/3-question.png) | ![AI scoring with covered and missed points](docs/gallery/4-ai-feedback.png) | ![Report with radar chart](docs/gallery/5-report.png) |
+| ![Detected role and skills](docs/gallery/2-resume-detected.png) | ![Resume-based question](docs/gallery/3-question.png) | ![Answer feedback with covered and missed points](docs/gallery/4-ai-feedback.png) | ![Report with radar chart](docs/gallery/5-report.png) |
 
 **What it does**
 
 - **Resume-first:** drop a PDF, Word, TXT or Markdown resume. It is parsed in the browser and the role, experience and skills are detected for you to confirm or edit.
 - **Any job:** 155 built-in questions across 12 role packs, resume-based templates, and an "Other" option for any title. With a free Gemini key, questions are generated from your own resume and the job description.
-- **Feels like a real interview:** questions are read aloud, you answer by voice or text against a timer, hands-free mode submits after a pause, and the AI asks one follow-up when an answer is shallow.
+- **Feels like a real interview:** questions are read aloud, you answer by speaking against a timer with live captions, your answer is submitted when you stop talking, and a follow-up is asked when an answer is shallow.
 - **Coaching, not just a score:** accuracy, depth, structure (STAR) and communication, covered and missed points, a "say it better" rewrite that never invents experience, plus filler words and speaking pace.
 - **Gets you better over time:** a report with a radar chart and the top three fixes, Markdown and PDF export, history, and spaced repetition for weak questions.
 - **Shows the correct answer:** every question ends with a verdict, a full correct answer and a how-to-answer tip, so a wrong answer still teaches you something.
@@ -48,12 +48,16 @@ Open [localhost:8000](http://localhost:8000). Alternatively, run `npx serve .` a
 
 Use localhost or HTTPS for microphone access. Support for browser speech recognition and available read-aloud voices varies. If permission is denied or speech recognition is unavailable, type in the answer box.
 
+### Releasing a change
+
+Run `npm run stamp`, then `npm test`. The stamp adds a version to every script and stylesheet address, so browsers never mix old and new files. A test fails if it is missing.
+
 ## Try a round
 
 1. Drop a **PDF, DOCX, TXT or MD** resume on the upload area or select **browse files**. You can also choose **Paste resume text** or **Try a sample**. Add a job description or a target title if you have one.
 2. Check the estimated experience and top skills. Edit **Target role** or select a **Role pack** to change direction. To practise without a resume, pick a pack, enter a job title, choose **Other (type a role)** or leave the form empty for general practice.
 3. Set your experience and choose **5, 8 or 12** questions. Pick **Technical / role-specific**, **Behavioural / HR**, **Mixed** or **Resume deep-dive**. Use the last option to practise explaining your contributions, choices and results.
-4. Listen to the question or turn off **Read aloud**. Type, or choose **Start mic** and watch the live transcript. Stop the microphone to edit. Hands-free mode submits after four seconds of silence following speech. When time runs out, the current answer is submitted.
+4. Allow the microphone on the check screen, then choose **Start interview**. Each question is read aloud and the app starts listening by itself. After 6 seconds of silence (4, 6 or 10 in Settings) a countdown submits your answer. Keep talking to cancel it. **Mute**, **Repeat**, **Type**, **Camera** and **Skip** are always available. To hold all feedback until the report, choose **At the end** under Feedback.
 5. Review the score, covered and missed points and **Say it better**. With AI enabled, you can accept one optional follow-up if the answer lacks depth.
 6. Finish to see the score radar, question breakdown, delivery statistics, strongest answer and three coaching tips. Expand a question to inspect it. Download a Markdown report, print or save a PDF, or retry weak questions immediately.
 

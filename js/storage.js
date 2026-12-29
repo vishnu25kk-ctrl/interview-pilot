@@ -4,7 +4,8 @@ import {languages,defaultLanguage} from './speech.js';
 const bank = new Map(questions.map(question=>[question.id,question]));
 const progressKey = 'interviewPilot.progress.v1';
 const preferencesKey = 'interviewPilot.settings.v1';
-const defaults = { provider:'gemini', key:'', read:true, handsFree:false, followUp:true, video:false, language:defaultLanguage };
+const defaults = { provider:'gemini', key:'', read:true, voice:true, handsFree:true, pause:6, followUp:true, video:false, language:defaultLanguage };
+export const pauses = [4,6,10];
 export const weakThreshold = 7;
 
 function localDay(timestamp) {
@@ -29,7 +30,7 @@ export function streak(dates, today) {
 }
 
 export function practiceLine({dates=[], total=0, best}, today = localDay(Date.now())) {
-  return `🔥 ${streak(dates,today)}-day practice streak · ${total} session${total===1?'':'s'}${best > 0 ? ' · best score ' + best.toFixed(1) : ''}`;
+  return `${streak(dates,today)}-day practice streak · ${total} session${total===1?'':'s'}${best > 0 ? ' · best score ' + best.toFixed(1) : ''}`;
 }
 
 function read(key, fallback, storage) {
@@ -43,7 +44,10 @@ export function loadSettings() {
   options.provider = prefs.provider === 'openai' ? 'openai' : 'gemini';
   if (typeof prefs.key === 'string') options.key = prefs.key;
   if (Object.hasOwn(languages,prefs.language)) options.language = prefs.language;
-  for (const name of ['read','handsFree','followUp','video']) {
+  if (pauses.includes(prefs.pause)) options.pause = prefs.pause;
+  // Settings saved before voice-first practice stored handsFree:false as the old default, not a choice.
+  const names = typeof prefs.voice === 'boolean' ? ['read','voice','handsFree','followUp','video'] : ['read','followUp','video'];
+  for (const name of names) {
     if (typeof prefs[name] === 'boolean') options[name] = prefs[name];
   }
   return options;

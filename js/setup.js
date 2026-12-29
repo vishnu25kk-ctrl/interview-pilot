@@ -10,11 +10,12 @@ import {selectQuestions, uniqueCount} from '../data/questions.js';
 
 const levels = ['Fresher','2–5 yrs','5+ yrs'];
 const rounds = {Technical:'Technical / role-specific', HR:'Behavioural / HR', Mixed:'Mixed', 'Resume deep-dive':'Resume deep-dive'};
+const feedbackModes = {each:'After each answer', end:'At the end, like a real interview'};
 
 function segments(label,name,values,selected) {
-  return `<fieldset><legend>${label}</legend><div class="segments">
+  return `<fieldset><legend>${label}</legend><div class="segments" style="--n:${values.length}">
     ${values.map(value => `<label><input type="radio" name="${name}" value="${value}" ${value === selected ? 'checked' : ''}>
-    <span>${rounds[value] ?? value}</span></label>`).join('')}</div></fieldset>`;
+    <span>${rounds[value] ?? feedbackModes[value] ?? value}</span></label>`).join('')}</div></fieldset>`;
 }
 
 export const MAX_QUESTIONS = 1000;
@@ -23,12 +24,12 @@ export const clampCount = n => Math.min(MAX_QUESTIONS, Math.max(1, Math.round(Nu
 export const duration = minutes => minutes < 60 ? minutes + ' min'
   : Math.floor(minutes / 60) + ' h' + (minutes % 60 ? ' ' + minutes % 60 + ' min' : '');
 
-export function setup({level,count,round,video=false,canVideo=true}) {
+export function setup({level,count,round,feedback='each',video=false,canVideo=true}) {
   return `<form id="setup" class="panel" autocomplete="off">
     <div class="mode-tabs" role="tablist" aria-label="Input mode">
-      <button type="button" class="mode-tab" role="tab" aria-selected="true" data-mode="resume">${icon('upload')}Upload Resume</button>
-      <button type="button" class="mode-tab" role="tab" aria-selected="false" data-mode="url">${icon('link')}Paste Job Link</button>
-      <button type="button" class="mode-tab" role="tab" aria-selected="false" data-mode="manual">${icon('edit')}Quick Practice</button>
+      <button type="button" class="mode-tab" role="tab" aria-selected="true" aria-controls="mode-resume" data-mode="resume">${icon('file')}Resume</button>
+      <button type="button" class="mode-tab" role="tab" aria-selected="false" aria-controls="mode-url" data-mode="url">${icon('building')}Job description</button>
+      <button type="button" class="mode-tab" role="tab" aria-selected="false" aria-controls="mode-manual" data-mode="manual">${icon('zap')}Quick practice</button>
     </div>
     <div id="mode-resume" class="mode-content active">
     <div class="intake">
@@ -61,7 +62,7 @@ export function setup({level,count,round,video=false,canVideo=true}) {
     </div>
     <div id="mode-url" class="mode-content">
       <div class="url-paste-help">
-        <p><strong>How it works:</strong> Copy the job description from any job posting (Indeed, LinkedIn, Naukri, Glassdoor) and paste it below. ZapInterview AI will generate interview questions tailored to that role.</p>
+        <p>Copy the text of a job posting and paste it below. Your questions will focus on that role.</p>
       </div>
       <div style="margin-top:16px">
         <label for="url-job-text">Paste job posting content</label>
@@ -104,10 +105,11 @@ export function setup({level,count,round,video=false,canVideo=true}) {
           ${[5,8,12,50,100,500].map(n=>`<button type="button" class="chip" data-count="${n}">${n}</button>`).join('')}</div></div>
         <p id="count-note" class="muted small" hidden></p></fieldset>
     </div>
-    ${segments('Round type','round',Object.keys(rounds),round)}
+    <div class="choices">${segments('Round type','round',Object.keys(rounds),round)}
+    ${segments('Feedback','feedback',Object.keys(feedbackModes),feedback)}</div>
     <div class="form-footer">
-      <div class="meta">${icon('clock')}<span id="duration"></span><span class="dot"></span>${icon('mic')}Voice or text
-        <label class="video-opt"><input type="checkbox" id="video-mode" ${video?'checked':''} ${canVideo?'':'disabled'}> Video interview with body-language feedback</label></div>
+      <div class="meta">${icon('clock')}<span id="duration"></span><span class="dot"></span>${icon('mic')}Answer by speaking
+        <label class="video-opt"><input type="checkbox" id="video-mode" ${video?'checked':''} ${canVideo?'':'disabled'}> Camera on, with body-language feedback</label></div>
       <div class="actions"><button type="button" id="prep" class="secondary" aria-expanded="false" aria-controls="kit" disabled>Prep kit</button>
       <button class="primary start">Start interview ${icon('arrow')}</button></div>
     </div>
@@ -214,7 +216,7 @@ export function bindSetup(form, options, start) {
     const level = levels.indexOf(experience.value)+1;
     const company = find('#company')?.value.trim() || '';
     config = {role:pack, title:chosen || 'General interview', level, experience:experience.value,
-      count:clampCount(count.value),round:round.value,gaps:profile.gaps, company};
+      count:clampCount(count.value),round:round.value,feedback:form.elements.feedback.value,gaps:profile.gaps, company};
     questions = selectQuestions(config, profile);
     form.querySelectorAll('[data-count]').forEach(chip=>chip.setAttribute('aria-pressed', String(Number(chip.dataset.count) === config.count)));
     const note = find('#count-note');
@@ -236,6 +238,7 @@ export function bindSetup(form, options, start) {
     if (!block.hidden) {
       const {percent,matched,missing} = jobMatch(resume.value,job.value);
       profile.gaps = missing;
+      block.hidden = !matched.length && !missing.length;
       block.innerHTML = `<h3>Job match · ${percent}%</h3>
         <p><b>Matched skills</b> ${esc(matched.join(' · ') || 'None detected')}</p>
         <p><b>Missing skills</b> ${missing.length ? missing.map(m=>`<button type="button" class="chip learn-chip" data-learn="${esc(m)}" title="Free courses for ${esc(m)}">${esc(m)} · Learn</button>`).join(' ') : 'None detected'}</p>`;
@@ -436,7 +439,7 @@ export function progress(full = true) {
   const due = queue.filter(item=>item.due <= Date.now()).length;
   if (!history.length && !queue.length) return full ? `<div class="panel empty">${icon('history')}<h2>No interviews yet</h2>
     <p>Finish a session to see your scores and review questions here.</p>
-    <button class="primary" data-action="home">Set up an interview ${icon('arrow')}</button>${line}</div>` : line;
+    <button class="primary" data-action="home">Set up an interview ${icon('arrow')}</button>${line}</div>` : '';
   return `<section class="panel progress">
     ${line}
     <div class="progress-row"><div><h2>Your progress</h2><p class="muted">Last ${Math.min(12,history.length)} session${history.length===1?'':'s'} · Latest score ${history[0]?.score ?? '—'}/10</p></div>
@@ -446,7 +449,7 @@ export function progress(full = true) {
     <p class="muted">${due ? due+' due today' : 'Next review on '+dateLabel(queue[0].due)} · Scores below 7 return for spaced practice.</p></div>
     <button class="secondary" data-action="due">${due ? 'Practise due questions' : 'Practise early'}</button></div>` : ''}
     ${full ? `<section><h2>Past sessions</h2>
-    ${history.map(s=>`<details class="past"><summary><span>${esc(s.role)}<small>${dateLabel(s.date)} · ${esc(s.round)} · ${s.count} questions</small></span>
+    ${history.map(s=>`<details class="past"><summary><span>${esc(s.role)}<small>${dateLabel(s.date)} · ${esc(s.round)} · ${s.count} question${s.count === 1 ? '' : 's'}</small></span>
       <strong>${s.score}/10</strong>${icon('down')}</summary>
       <ol>${s.breakdown.map(row=>`<li>${esc(row.category)} — ${row.skipped ? 'Skipped' : row.score+'/10'}</li>`).join('')}</ol></details>`).join('')}
     <div class="row"><span class="small muted">Saved on this browser only. Answer text is excluded.</span>

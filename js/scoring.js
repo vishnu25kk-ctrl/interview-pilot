@@ -14,7 +14,7 @@ export function attemptLabel(best, current) {
   return `Attempt ${best.attempts} · ${current.score.toFixed(1)}/10 (${change > 0 ? '+' : ''}${change.toFixed(1)} since attempt 1)`;
 }
 
-export const countWords = text => text.match(/[\p{L}\p{N}][\p{L}\p{N}\p{M}]*(?:[-''][\p{L}\p{N}\p{M}]+)*/gu)?.length ?? 0;
+export const countWords = text => text.match(/[\p{L}\p{N}][\p{L}\p{N}\p{M}]*(?:[-'\u2019][\p{L}\p{N}\p{M}]+)*/gu)?.length ?? 0;
 export const countFillers = text => text.match(/\b(?:um+|uh+|like|basically|actually|you\s+know|so)\b/gi)?.length ?? 0;
 export const wpm = (words, seconds) => seconds > 0 ? Math.round(words * 60 / seconds) : 0;
 
@@ -36,6 +36,10 @@ export function delivery(text, seconds, limit, speechSeconds = 0, spokenWords = 
   d.confidence = confidence(d);
   return d;
 }
+
+// How the words in an answer got there. Null means there is no answer yet.
+export const answerMethod = ({spoken = false, typed = false}) => spoken && typed ? 'both' : spoken ? 'voice' : typed ? 'typed' : null;
+export const methodLabels = {voice:'Voice', typed:'Typed', both:'Voice + typed'};
 
 // Only the curated bank contains regular expressions. Provider text is always literal.
 export function labels(question) {
@@ -111,7 +115,9 @@ export function offlineScore(question, raw, language) {
   const coverage = points.length ? credit / points.length : 0;
   const evidence = /\b(because|therefore|example|so that|such as|instead|otherwise|trade.off|which|result|if|when)\b|\d/i.test(text);
   const ordered = /\b(first|second|then|next|finally|however|so|but|because|therefore|while)\b/i.test(text);
-  const clauses = text.trim().split(/[.!?;\n]+/).filter(s => s.trim()).length;
+  // Speech recognition returns no punctuation, so treat about 15 spoken words as one sentence.
+  const sentences = text.trim().split(/[.!?;\n]+/).filter(s => s.trim()).length;
+  const clauses = Math.max(sentences, Math.floor(words / 15));
   const structure = question.behavioural
     ? star.filter(re => re.test(text)).length * 2.5
     : Math.min(10, Math.min(clauses, 3) * 2 + (ordered ? 3 : 0) + (words >= 12 ? 1 : 0));
@@ -125,4 +131,15 @@ export function offlineScore(question, raw, language) {
   const name = nonEnglish(language);
   const note = name ? `Offline scoring understands English only. Add a Gemini key to score answers in ${name}.` : '';
   return { score, scores, covered, missed, better: question.modelAnswer, mode:'Offline', note };
+}
+
+// Without an AI key, a shallow answer still gets one probing follow-up about a point it missed.
+export function offlineFollowUp(question, result, language) {
+  if (question.followUp || question.repeat || result.skipped || result.score >= 7 || !result.missed.length || nonEnglish(language)) return null;
+  const names = labels(question), index = names.indexOf(result.missed[0]);
+  if (index < 0) return null;
+  const point = /^[A-Z][a-z]/.test(names[index]) ? names[index][0].toLowerCase() + names[index].slice(1) : names[index];
+  return {...question, id:question.id + '~follow', followUp:true, timeSec:60,
+    q:`Let\u2019s go one step further. You have not covered this yet: ${point}. What can you tell me about it?`,
+    keyPoints:[question.keyPoints[index]], pointLabels:[names[index]]};
 }

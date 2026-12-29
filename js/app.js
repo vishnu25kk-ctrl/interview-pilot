@@ -1,9 +1,9 @@
 import {assess, tailor} from './ai.js';
-import {attemptLabel, bestAttempt, countWords, delivery, offlineScore} from './scoring.js';
-import {answerAudio, canListen, canSpeak, languages, listen, speak} from './speech.js';
-import {loadSettings, saveSettings, loadProgress, saveSession, clearProgress, weakThreshold} from './storage.js';
+import {answerMethod, attemptLabel, bestAttempt, countWords, delivery, offlineFollowUp, offlineScore} from './scoring.js';
+import {answerAudio, canListen, canSpeak, languages, listen, meter, speak} from './speech.js';
+import {loadSettings, saveSettings, loadProgress, saveSession, clearProgress, pauses, weakThreshold} from './storage.js';
 import {setup, progress, bindSetup} from './setup.js';
-import {review, report, download, setVideoLanguage} from './report.js';
+import {methodTag, review, report, download, setVideoLanguage} from './report.js';
 import {escapeHTML as esc, icon, time} from './ui.js';
 import {learnFor, learnTopic, suggestions, videoLanguages, videoLanguageFor} from './learn.js';
 import {openCamera, liveStatus, preloadTracking} from './body.js';
@@ -15,11 +15,13 @@ const main = $('#main');
 const settings = $('#settings');
 const prefs = $('#prefs').elements;
 prefs.language.innerHTML = Object.entries(languages).map(([code,name])=>`<option value="${code}">${esc(name)}</option>`).join('');
+prefs.pause.innerHTML = pauses.map(n=>`<option value="${n}">${n} seconds</option>`).join('');
 let options = loadSettings();
 setVideoLanguage(options.language);
-let defaults = {level:2, count:8, round:'Mixed'};
+let defaults = {level:2, count:8, round:'Mixed', feedback:'each'};
 let session, turn, pending, view, confirmation, setupForm, playback;
-const busy = () => ['interview','feedback','loading'].includes(view);
+const sessionViews = ['ready','interview','feedback','loading'];
+const busy = () => sessionViews.includes(view);
 const announce = text => { $('#live').textContent = text; };
 
 function header() {
@@ -35,7 +37,8 @@ function header() {
 }
 
 function page(name, title, subtitle, body, notice = '') {
-  if (!['interview','feedback','loading'].includes(name)) closeCamera();
+  if (!sessionViews.includes(name)) closeCamera();
+  if (name !== 'ready') closeMicCheck();
   setupForm?.dispose();
   setupForm = null;
   view = name;
@@ -47,7 +50,7 @@ function page(name, title, subtitle, body, notice = '') {
     <div class="wrap content">
     <p class="notice" role="status" ${notice ? '' : 'hidden'}>${esc(notice)}</p>${body}</div>`;
   const footer = $('#footer');
-  if (footer) footer.hidden = ['interview','feedback','loading'].includes(name);
+  if (footer) footer.hidden = sessionViews.includes(name);
   window.scrollTo(0,0);
   $('h1').focus({preventScroll:true});
   announce(notice);
@@ -55,17 +58,8 @@ function page(name, title, subtitle, body, notice = '') {
 
 function home() {
   session = null;
-  const badges = `<div class="hero-badges">
-    <span class="hero-badge">${icon('check')}Resume-based AI questions</span>
-    <span class="hero-badge">${icon('globe')}Any job, any industry</span>
-    <span class="hero-badge">${icon('mic')}Voice & video interview</span>
-    <span class="hero-badge">${icon('sparkle')}AI-powered scoring</span>
-  </div>`;
-  page('practice', 'Practice any interview', 'Upload your resume, paste a job posting, or jump into quick practice.',
+  page('practice', 'Practise your next interview', 'Speak your answers out loud. Get clear feedback on what you said and how you said it.',
     setup({...defaults, video:canVideo && options.video, canVideo}));
-  // Insert badges after the subtitle
-  const heroWrap = $('h1')?.parentElement;
-  if (heroWrap) heroWrap.insertAdjacentHTML('beforeend', badges);
   if (canVideo && options.video) preloadTracking();
   setupForm = bindSetup($('#setup'),options,start);
   // Bind mode tabs
@@ -156,8 +150,9 @@ function providerChange() {
 function openSettings() {
   prefs.provider.value = options.provider;
   prefs.language.value = options.language;
+  prefs.pause.value = options.pause;
   providerChange();
-  for (const key of ['read','handsFree','followUp','video']) prefs[key].checked = Boolean(options[key]);
+  for (const key of ['read','voice','handsFree','followUp','video']) prefs[key].checked = Boolean(options[key]);
   $('#settings-error').textContent = '';
   showFace();
   settings.showModal();
@@ -181,7 +176,7 @@ $('#face-file').addEventListener('change', async event => {
 $('#prefs').addEventListener('submit', event => {
   event.preventDefault();
   const updated = {provider:prefs.provider.value, key:prefs.key.value.trim(), read:prefs.read.checked,
-    handsFree:prefs.handsFree.checked, followUp:prefs.followUp.checked, video:prefs.video.checked, language:prefs.language.value};
+    voice:prefs.voice.checked, pause:Number(prefs.pause.value), handsFree:prefs.handsFree.checked, followUp:prefs.followUp.checked, video:prefs.video.checked, language:prefs.language.value};
   try { saveSettings(updated); }
   catch { $('#settings-error').textContent = 'Browser storage is unavailable. Enable it to save settings.'; return; }
   options = updated;
@@ -207,12 +202,12 @@ $('#confirm').addEventListener('close', event => {
   confirmation = null;
 });
 
-function begin(questions, role, round) {
+function begin(questions, role, round, feedback = 'each') {
   closeCamera();
-  session = {questions, role, round, results:[], index:0, offline:false, followUpUsed:false, notice:'', ...voicePreferences()};
+  session = {questions, role, round, results:[], index:0, feedback, offline:false, followUps:0, notice:'', ...voicePreferences()};
 }
 function voicePreferences() {
-  return {read:canSpeak && options.read, handsFree:canListen && options.handsFree, video:canVideo && options.video};
+  return {read:canSpeak && options.read, voice:canListen && options.voice, handsFree:canListen && options.handsFree, video:canVideo && options.video};
 }
 const canVideo = Boolean(navigator.mediaDevices?.getUserMedia);
 
@@ -257,14 +252,16 @@ async function startVideo(current) {
     active.begin();
     showMode(active.mode);
     $('.call')?.classList.remove('no-cam');
-  } catch {
-    if (turn !== current) return;
+  } catch (error) {
+    if (turn !== current || !session.video) return;
     session.video = false;
-    const box = $('#video');
-    if (box) box.checked = false;
+    const box = $('[data-action="camera"] span');
+    if (box) box.textContent = 'Camera on';
     $('.call')?.classList.add('no-cam');
     const status = $('#cam-status');
-    if (status) status.textContent = 'Camera blocked or not found. Allow the camera in your browser, then turn Video interview on again.';
+    if (status) status.textContent = error.name === 'NotAllowedError' ? 'The camera is blocked. Allow it in your browser, then choose Camera on.'
+      : error.name === 'NotFoundError' ? 'No camera was found. Connect one, then choose Camera on.'
+      : 'The camera could not start. Close other apps that use it, then choose Camera on.';
   }
 }
 function fallback(error) {
@@ -277,8 +274,8 @@ function requestOptions() {
 }
 
 async function start(config, questions, resume, job, failure, prepared) {
-  defaults = {level:config.level, count:config.count, round:config.round};
-  begin(questions,config.title,config.round);
+  defaults = {level:config.level, count:config.count, round:config.round, feedback:config.feedback};
+  begin(questions,config.title,config.round,config.feedback);
   if (failure) fallback(failure);
   else if (options.key && !prepared) {
     page('loading','Preparing your interview',config.title,
@@ -296,12 +293,77 @@ async function start(config, questions, resume, job, failure, prepared) {
     }
     pending = null;
   }
-  ask();
+  ready();
 }
 
 function retry(questions, role) {
-  begin(questions, role, 'Review');
-  ask();
+  begin(questions, role, 'Review', defaults.feedback);
+  ready();
+}
+
+// Check the microphone before the first question, so a permission prompt never uses answer time.
+let micCheck;
+function closeMicCheck() {
+  if (!micCheck) return;
+  micCheck.stopMeter?.();
+  micCheck.stream?.getTracks().forEach(track=>track.stop());
+  micCheck = null;
+}
+const micErrors = {
+  NotAllowedError:'Microphone access is blocked. Select the icon beside the web address, allow the microphone, then choose Check again.',
+  NotFoundError:'No microphone was found. Connect one, then choose Check again.',
+  NotReadableError:'Another app is using the microphone. Close it, then choose Check again.'
+};
+async function checkMic() {
+  closeMicCheck();
+  const check = micCheck = {};
+  const status = $('#mic-status'), box = $('#mic-check');
+  const show = (state, text) => { if (micCheck === check && status) { box.dataset.state = state; status.textContent = text; } };
+  $('#mic-again').hidden = true;
+  if (!canListen || !navigator.mediaDevices?.getUserMedia) {
+    session.voice = false;
+    show('error','This browser cannot turn speech into text. Use Chrome, Edge or Safari to answer by voice, or type your answers here.');
+    return;
+  }
+  show('waiting','Allow the microphone when your browser asks.');
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({audio:true});
+    if (micCheck !== check) { stream.getTracks().forEach(track=>track.stop()); return; }
+    check.stream = stream;
+    show('ready','Microphone connected. Say a few words to test it.');
+    check.stopMeter = meter(stream, level => {
+      const bar = $('#mic-level');
+      if (bar) bar.style.transform = `scaleX(${level})`;
+      if (level > .12 && !check.heard) { check.heard = true; show('heard','Your microphone is working.'); }
+    });
+  } catch (error) {
+    if (micCheck !== check) return;
+    show('error',micErrors[error.name] ?? 'The microphone could not start. Choose Check again.');
+    $('#mic-again').hidden = false;
+  }
+}
+function ready() {
+  const toggle = (id, on, enabled, title, text) => `<label class="switch-row"><span><b>${title}</b><small>${text}</small></span>
+    <input type="checkbox" class="switch" id="${id}" ${on ? 'checked' : ''} ${enabled ? '' : 'disabled'}></label>`;
+  const minutes = Math.ceil(session.questions.reduce((sum,q)=>sum+q.timeSec,0)/60);
+  page('ready','Ready to start?',session.role+' · '+session.round+' · '+session.questions.length+' question'+(session.questions.length === 1 ? '' : 's')+' · up to '+minutes+' min',
+    `<section class="panel ready-panel">
+      <div id="mic-check" class="mic-check" data-state="waiting">
+        <span class="mic-badge">${icon('mic')}</span>
+        <div><h2>Microphone check</h2><p id="mic-status" role="status"></p>
+        <div class="level" aria-hidden="true"><i id="mic-level"></i></div>
+        <button type="button" class="secondary" id="mic-again" data-action="check-mic" hidden>Check again</button></div>
+      </div>
+      <div class="switches">
+        ${toggle('ready-read',session.read,canSpeak,'Interviewer speaks','Each question is read aloud.')}
+        ${toggle('ready-hands',session.handsFree,canListen,'Hands-free','Your answer is submitted after '+options.pause+' seconds of silence.')}
+        ${toggle('ready-video',session.video,canVideo,'Camera','See yourself and get body-language feedback. Video stays on this device.')}
+      </div>
+      <div class="actions"><button class="link" data-action="start-typing">Type my answers instead</button>
+      <button class="primary" data-action="start-voice">Start interview ${icon('arrow')}</button></div>
+    </section>`, session.notice);
+  session.notice = '';
+  checkMic();
 }
 
 function interviewerTile() {
@@ -310,15 +372,11 @@ function interviewerTile() {
 }
 
 function starHelper() {
-  return `<div class="star-helper" aria-label="STAR method guide">
-    <h3 class="star-title">${icon('sparkle')}Use the STAR method</h3>
-    <div class="star-steps">
-      <div class="star-step"><span class="star-letter">S</span><span><b>Situation</b> Set the scene — where, when, what project</span></div>
-      <div class="star-step"><span class="star-letter">T</span><span><b>Task</b> What was your goal or responsibility?</span></div>
-      <div class="star-step"><span class="star-letter">A</span><span><b>Action</b> What specific steps did you take?</span></div>
-      <div class="star-step"><span class="star-letter">R</span><span><b>Result</b> What was the outcome? Use numbers if you can.</span></div>
-    </div>
-  </div>`;
+  return `<details class="star-helper"><summary>Tip: use the STAR method ${icon('down')}</summary>
+    <dl><div><dt>Situation</dt><dd>Where and when it happened</dd></div>
+    <div><dt>Task</dt><dd>Your goal or responsibility</dd></div>
+    <div><dt>Action</dt><dd>The steps you took</dd></div>
+    <div><dt>Result</dt><dd>The outcome, with a number if you can</dd></div></dl></details>`;
 }
 
 function difficultyTag(question) {
@@ -328,6 +386,7 @@ function difficultyTag(question) {
 }
 
 function questionPanel(question) {
+  const control = (action, name, text, attributes = '') => `<button class="control" data-action="${action}" ${attributes}>${icon(name)}<span>${text}</span></button>`;
   return `<section class="panel interview-panel">
     <div class="row question-meta"><span>${esc(question.category)}${question.repeat ? ' · Practice again' : ''} ${difficultyTag(question)}</span>
       <span class="timer" role="timer">${icon('clock')}<span id="remaining">${time(question.timeSec)}</span></span></div>
@@ -340,48 +399,93 @@ function questionPanel(question) {
       </figure>
       <p id="cam-status" class="muted small cam-status" role="status">Starting camera…</p>
     </div>` : ''}
-    <div class="prompt">
-      ${session.video ? '' : '<div class="orb" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>'}
-      <h2 id="prompt">${esc(question.q)}</h2>
-    </div>
+    <h2 id="prompt" class="prompt">${esc(question.q)}</h2>
     ${question.behavioural ? starHelper() : ''}
-    <div class="options inline-options">
-      <label><input type="checkbox" id="read" ${session.read?'checked':''} ${canSpeak?'':'disabled'}>Read aloud</label>
-      <label><input type="checkbox" id="hands" ${session.handsFree?'checked':''} ${canListen?'':'disabled'}>Hands-free · submit after 4s of silence</label>
-      <label><input type="checkbox" id="video" ${session.video?'checked':''} ${canVideo?'':'disabled'}>Video interview · body-language feedback</label>
+    <div class="answer" data-state="idle">
+      <div class="answer-head"><span class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+        <strong id="voice-state" role="status"></strong><span id="countdown" aria-hidden="true"></span><span id="method" class="method-slot"></span><span id="word-count">0 words</span></div>
+      <p id="captions" class="captions" ${session.voice ? '' : 'hidden'}></p>
+      <label for="answer" class="sr-only">Your answer</label>
+      <textarea rows="5" id="answer" aria-describedby="prompt mic-notice" placeholder="Type your answer here…" ${session.voice ? 'hidden' : ''}></textarea>
+      <p class="muted small" id="mic-notice" role="status">${canListen ? '' : 'Voice answers need Chrome, Edge or Safari. You can type your answer here.'}</p>
     </div>
-    <div class="row answer-title"><label for="answer">Your answer</label><span id="word-count">0 words</span></div>
-    <textarea rows="5" id="answer" aria-describedby="prompt mic-notice" placeholder="Start the mic or type your answer here…"></textarea>
-    <p class="muted small" id="mic-notice" role="status">${canListen ? 'Your browser may process voice online. Stop the mic to edit the transcript.' : 'Speech recognition is unavailable in this browser. You can type your answer.'}</p>
-    <div class="actions"><button class="secondary" data-action="mic" ${canListen?'':'disabled'}>${icon('mic')}Start mic</button>
-    <button data-action="skip">Skip</button>
-    <button class="primary" data-action="submit">Submit ${icon('arrow')}</button></div>
+    <div class="controls">
+      ${control('mic','mic','Mute',canListen ? '' : 'disabled')}
+      ${control('repeat','repeat','Repeat',canSpeak ? '' : 'disabled')}
+      ${control('type','keyboard','Type',canListen ? '' : 'disabled')}
+      ${control('camera','camera',session.video ? 'Camera off' : 'Camera on',canVideo ? '' : 'disabled')}
+      ${control('skip','skip','Skip')}
+      <button class="primary" data-action="submit">Submit answer ${icon('arrow')}</button></div>
   </section>`;
 }
 
 function ask() {
   playback?.dispose();
-  playback = answerAudio(showPlayback);
+  playback = answerAudio(showPlayback, stream => {
+    const current = turn;
+    current?.stopMeter?.();
+    if (current) current.stopMeter = meter(stream, level => $('.answer')?.style.setProperty('--level',level.toFixed(2)));
+  });
   const question = session.questions[session.index];
-  const current = turn = {question, spokenWords:0, speechSeconds:0, started:null, submitted:false};
+  const current = turn = {question, spokenWords:0, speechSeconds:0, spoken:false, typed:false, started:null, submitted:false};
   page('interview', (question.followUp ? 'Follow-up · ' : '') + 'Question '+ (session.index+1)+' of '+session.questions.length,
     session.role+' · '+session.round, questionPanel(question), session.notice);
   session.notice = '';
   if (session.video) startVideo(current);
   if (session.read) readQuestion(current);
-  else startTimer(current);
+  else beginAnswer(current);
+}
+
+const states = {asking:'Interviewer is speaking', listening:'Listening. Speak when you are ready.', muted:'Microphone is muted',
+  typing:'Your answer', reviewing:'Reviewing your answer…'};
+function setState(state) {
+  const box = $('.answer');
+  if (!box) return;
+  box.dataset.state = state;
+  $('#voice-state').textContent = states[state];
+  $('.call')?.classList.toggle('talking',state === 'asking');
+  $('.call')?.classList.toggle('listening',state === 'listening');
+  const on = state === 'listening';
+  const mic = $('[data-action="mic"]');
+  mic.innerHTML = icon(on || state === 'asking' ? 'mic' : 'micOff')+'<span>'+(on ? 'Mute' : state === 'asking' ? 'Answer now' : 'Unmute')+'</span>';
+  mic.hidden = state === 'typing';
+  $('[data-action="type"]').innerHTML = icon(session.voice ? 'keyboard' : 'mic')+'<span>'+(session.voice ? 'Type' : 'Use voice')+'</span>';
+  $('#captions').hidden = state === 'typing';
+  $('#answer').hidden = state !== 'typing';
+}
+// The last three seconds of silence are counted down, so a hands-free submission is never a surprise.
+function countdown(current, silence) {
+  clearInterval(current.countdown);
+  const label = $('#countdown');
+  if (label) label.textContent = '';
+  if (!silence || turn !== current) return;
+  const end = performance.now() + silence;
+  current.countdown = setInterval(() => {
+    const left = Math.ceil((end - performance.now()) / 1000);
+    if (turn !== current || left <= 0) { clearInterval(current.countdown); return; }
+    if (left <= 3) $('#countdown').textContent = `Submitting in ${left}. Keep talking to continue.`;
+  },200);
+}
+function beginAnswer(current) {
+  startTimer(current);
+  if (session.voice) openMic();
+  else { setState('typing'); $('#answer').focus({preventScroll:true}); }
 }
 
 function readQuestion(current) {
-  $('.orb')?.classList.add('active');
-  $('.call')?.classList.add('talking');
+  setState('asking');
   current.stopReading = speak(current.question.q, notice => {
-    $('.call')?.classList.remove('talking');
+    current.stopReading = null;
     if (turn !== current || current.submitted) return;
-    $('.orb')?.classList.remove('active');
     if (notice) $('#mic-notice').textContent = notice;
-    startTimer(current);
+    if (!current.mic) beginAnswer(current);
   }, current.question.personal || current.question.generated);
+}
+function repeatQuestion() {
+  const current = turn;
+  if (!current || current.submitted || current.finalising || current.stopReading) return;
+  // Pause the microphone, so the interviewer's voice is not added to the answer.
+  muteMic().then(()=>{ if (turn === current && !current.submitted && !current.stopReading) readQuestion(current); });
 }
 function startTimer(current) {
   if (current.started !== null || current.submitted) return;
@@ -403,46 +507,82 @@ function startTimer(current) {
 function updateWords() {
   const n = countWords($('#answer').value);
   $('#word-count').textContent = n+' word'+(n===1?'':'s');
+  $('#method').innerHTML = methodTag(answerMethod(turn));
 }
 
+function muteMic() {
+  playback.stop();
+  turn.stopMeter?.();
+  return turn.mic?.stop() ?? Promise.resolve();
+}
 function toggleMic() {
   const current = turn;
-  if (!canListen || current.submitted) return;
-  if (current.mic) { playback.stop(); current.mic.stop(); return; }
-  current.stopReading?.();
+  if (!canListen || !current || current.submitted || current.finalising) return;
+  if (current.mic) muteMic();
+  else if (current.stopReading) current.stopReading();
+  else openMic();
+}
+async function toggleTyping() {
+  const current = turn;
+  if (!current || current.submitted || current.finalising) return;
+  if (!session.voice) {
+    session.voice = true;
+    if (current.stopReading) current.stopReading();
+    else openMic();
+    return;
+  }
+  session.voice = false;
+  if (current.stopReading) { current.stopReading(); return; }
+  await muteMic();
+  if (turn !== current || current.submitted) return;
+  setState('typing');
+  $('#answer').focus();
+}
+
+function openMic() {
+  const current = turn;
+  if (!canListen || !current || current.mic || current.submitted) return;
   startTimer(current);
-  const answer = $('#answer'), button = $('[data-action="mic"]');
-  const prefix = answer.value.trimEnd();
-  answer.readOnly = true;
-  $('#mic-notice').textContent = 'Listening… Stop the mic to edit.';
-  $('.orb')?.classList.add('active');
-  $('.call')?.classList.add('listening');
-  button.innerHTML = icon('stop')+'Stop mic';
+  const answer = $('#answer'), captions = $('#captions');
+  const prefix = answer.value.trim();
+  $('#mic-notice').textContent = '';
+  setState('listening');
+  const show = () => { captions.textContent = answer.value; captions.scrollTop = captions.scrollHeight; };
+  show();
   const onText = text => {
     if (turn !== current) return;
+    if (text.trim()) current.spoken = true;
     answer.value = [prefix,text].filter(Boolean).join(' ');
-    answer.scrollTop = answer.scrollHeight;
+    show();
     updateWords();
   };
   function onEnd({seconds=0,text='',auto,notice}) {
     if (turn !== current) return;
     playback.stop();
+    current.stopMeter?.();
+    countdown(current,0);
     current.mic = null;
     current.speechSeconds += seconds;
     current.spokenWords += countWords(text);
-    answer.readOnly = current.submitted;
-    button.innerHTML = icon('mic')+'Start mic';
-    $('.orb')?.classList.remove('active');
-    $('.call')?.classList.remove('listening');
-    $('#mic-notice').textContent = notice || 'Microphone stopped. You can edit your answer.';
-    if (auto && !current.submitted) submit();
+    if (current.submitted || current.finalising) return;
+    if (notice) {
+      session.voice = false;
+      setState('typing');
+      $('#mic-notice').textContent = notice;
+    } else setState('muted');
+    if (auto) submit();
   }
   try {
     playback.start();
-    current.mic = listen({onText, onEnd, language:options.language, handsFree:()=>session.handsFree});
+    current.mic = listen({onText, onEnd, onQuiet:ms=>countdown(current,ms), silence:options.pause*1000,
+      language:options.language, handsFree:()=>session.handsFree});
   }
-  catch { onEnd({notice:'Microphone unavailable. You can type your answer.'}); }
+  catch { onEnd({notice:'The microphone is unavailable. You can type your answer.'}); }
 }
+
+// One follow-up for every three questions keeps the interview close to its planned length.
+const mayFollowUp = question => options.followUp && !question.followUp
+  && session.followUps < Math.ceil(session.questions.filter(q=>!q.followUp).length / 3);
 
 async function submit(skip = false, expired = false) {
   const current = turn;
@@ -456,27 +596,31 @@ async function submit(skip = false, expired = false) {
     current.finalising = false;
   }
   if (!skip && !expired && !input.value.trim()) {
-    $('#mic-notice').textContent = 'Enter an answer, use the microphone or choose Skip.';
-    input.focus();
+    if (session.voice) setState('muted');
+    $('#mic-notice').textContent = session.voice ? 'No speech was heard yet. Unmute and answer, or choose Skip.' : 'Type an answer or choose Skip.';
+    if (!session.voice) input.focus();
     return;
   }
   current.submitted = true;
   const {question, started} = current;
   const seconds = started === null ? 0 : Math.min(question.timeSec, (performance.now()-started)/1000);
   clearInterval(current.interval);
+  countdown(current,0);
+  current.stopMeter?.();
   current.stopReading?.();
+  setState('reviewing');
   input.readOnly = true;
   main.querySelectorAll('button, input').forEach(el=>{el.disabled=true;});
   const answer = skip ? '' : input.value.trim();
   const metrics = delivery(answer,seconds,question.timeSec,skip ? 0 : current.speechSeconds,skip ? 0 : current.spokenWords);
   const body = answer && session.video ? camera?.finish() : null;
-  const record = {question, answer, delivery:metrics, skipped:!answer, expired, ...(body ? {body} : {})};
+  const record = {question, answer, delivery:metrics, skipped:!answer, expired, method:answer ? answerMethod(current) : null, ...(body ? {body} : {})};
   let feedback;
   if (answer && options.key && !session.offline) {
     $('#mic-notice').innerHTML = 'Reviewing your answer… <button class="link" data-action="offline">Use offline scoring now</button>';
     const request = requestOptions();
     try {
-      feedback = await assess(question,answer,options.followUp && !session.followUpUsed,request);
+      feedback = await assess(question,answer,mayFollowUp(question),request);
     } catch (err) {
       if (turn !== current) return;
       if (!request.signal.aborted) fallback(err);
@@ -486,8 +630,11 @@ async function submit(skip = false, expired = false) {
   }
   turn = null;
   const result = {...record,...(feedback ?? offlineScore(question,answer,options.language))};
+  if (!feedback && mayFollowUp(question)) result.followUp = offlineFollowUp(question,result,options.language);
+  if (result.followUp) { session.followUp = result.followUp; session.followUps++; }
   session.results[session.index] = bestAttempt(session.results[session.index],result);
-  if (result.skipped && !expired) advance();
+  if (session.feedback === 'end') advance(Boolean(result.followUp));
+  else if (result.skipped && !expired) advance();
   else showFeedback(result);
 }
 
@@ -503,11 +650,9 @@ function showFeedback(result) {
   const attempt = attemptLabel(session.results[session.index],result);
   const notice = [result.expired?'Time\'s up. Your current answer was submitted.':'',session.notice].filter(Boolean).join(' ');
   session.notice = '';
-  session.followUp = result.followUp;
-  if (result.followUp) session.followUpUsed = true;
   page('feedback', 'Answer feedback', 'Question '+(session.index+1)+' of '+session.questions.length+' · '+result.mode+' scoring',
     `<section class="panel feedback-panel">
-      <div class="feedback-head"><h2>${esc(result.question.q)}</h2><strong>${result.score}<small> / 10</small></strong></div>
+      <div class="feedback-head"><div><h2>${esc(result.question.q)}</h2>${result.method ? `<p class="answered">Answer given: ${methodTag(result.method)}</p>` : ''}</div><strong>${result.score}<small> / 10</small></strong></div>
       ${attempt ? `<p class="attempts">${esc(attempt)}</p>` : ''}
       <div id="playback"></div>
       ${review(result)}
@@ -540,6 +685,8 @@ function exitSession() {
     const old = turn;
     turn = null;
     clearInterval(old.interval);
+    clearInterval(old.countdown);
+    old.stopMeter?.();
     old.stopReading?.();
     old.mic?.stop();
   }
@@ -548,19 +695,33 @@ function exitSession() {
   home();
 }
 
+function toggleCamera() {
+  if (!turn || turn.submitted) return;
+  session.video = !session.video;
+  if (!session.video) closeCamera();
+  const button = $('[data-action="camera"] span');
+  button.textContent = session.video ? 'Camera off' : 'Camera on';
+  $('.call')?.classList.toggle('no-cam',!session.video);
+  if (session.video && $('#cam')) startVideo(turn);
+  else $('#mic-notice').textContent = session.video ? 'The camera starts with the next question.' : 'Camera is off.';
+}
+
 const actions = {
   home: () => busy() ? actions.exit() : home(),
   history: historyPage, learn:()=>learnPage(), settings:openSettings, close:()=>settings.close(),
   'remove-key':()=>{prefs.key.value='';prefs.key.focus();},
   'clear-face':()=>{clearFace();showFace('Photo removed. The ZapInterview AI tile is back.');$('#face-file').focus();},
-  mic:toggleMic, skip:()=>submit(true), submit:()=>submit(),
+  'check-mic':checkMic,
+  'start-voice':()=>ask(),
+  'start-typing':()=>{ session.voice = false; ask(); },
+  mic:toggleMic, type:toggleTyping, repeat:repeatQuestion, camera:toggleCamera, skip:()=>submit(true), submit:()=>submit(),
   again:ask, next:()=>advance(), follow:()=>advance(true),
   // Long sessions (for example 500 questions) can stop after any answer and still get a full report.
   finish:()=>{ session.questions.length = session.index + 1; advance(); },
   offline:()=>{
     pending?.abort();
     session.offline = true;
-    if (view === 'loading') { pending = null; ask(); }
+    if (view === 'loading') { pending = null; ready(); }
   },
   exit:()=>confirmAction('Exit interview?', 'Your current session and answers will be discarded.', 'Exit interview',exitSession),
   download:()=>download(session), print:()=>window.print(),
@@ -604,38 +765,26 @@ document.addEventListener('click', event => {
   }
 });
 main.addEventListener('input',event=>{
-  if (event.target.id === 'answer') {turn.stopReading?.(); startTimer(turn); updateWords();}
+  if (event.target.id !== 'answer' || !turn) return;
+  // Clearing the box removes the earlier words, so only what is entered next decides the label.
+  turn.typed = Boolean(event.target.value.trim());
+  if (!turn.typed) turn.spoken = false;
+  startTimer(turn);
+  updateWords();
 });
 prefs.provider.addEventListener('change',providerChange);
 main.addEventListener('change',event=>{
   const input = event.target;
-  if (input.id === 'read') {
-    session.read = input.checked;
-    if (!input.checked) turn.stopReading?.();
-    else if (!turn.mic) readQuestion(turn);
-  } else if (input.id === 'hands') {
-    session.handsFree = input.checked;
-    turn.mic?.armSilence();
-  } else if (input.id === 'video') {
+  if (input.id === 'ready-read') session.read = input.checked;
+  else if (input.id === 'ready-hands') session.handsFree = input.checked;
+  else if (input.id === 'ready-video') {
     session.video = input.checked;
-    if (!input.checked) closeCamera();
-    if (turn && turn.started === null && !turn.mic) {
-      // Retire this turn first, so its reading callback cannot start a timer for a page that is gone.
-      const old = turn;
-      turn = null;
-      clearInterval(old.interval);
-      old.stopReading?.();
-      ask();
-    }
-    else if (input.checked) {
-      announce('Video interview starts with the next question.');
-      $('#mic-notice').textContent = 'Video interview starts with the next question.';
-    }
+    if (input.checked) preloadTracking();
   } else if (input.id === 'video-mode') {
     options = {...options, video:input.checked};
     if (input.checked) preloadTracking();
     try { saveSettings(options); } catch { /* The choice still applies to this visit. */ }
   }
 });
-window.addEventListener('pagehide',()=>{setupForm?.dispose(); if (busy()) exitSession();});
+window.addEventListener('pagehide',()=>{setupForm?.dispose(); closeMicCheck(); if (busy()) exitSession();});
 home();

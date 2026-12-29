@@ -2,7 +2,7 @@ import {learnFor, learnTopic, videoLanguageFor} from './learn.js';
 import {bodyOverview} from './body.js';
 let videoLanguage = 'English';
 export const setVideoLanguage = code => { videoLanguage = videoLanguageFor(code); };
-import {dimensions, round1, wpm, confidence, confidenceLabel} from './scoring.js';
+import {dimensions, methodLabels, round1, wpm, confidence, confidenceLabel} from './scoring.js';
 import {radar} from './charts.js';
 import {escapeHTML as esc, time, icon, dateLabel, downloadMarkdown} from './ui.js';
 import {weakThreshold} from './storage.js';
@@ -25,6 +25,14 @@ function coaching(results, scores, stats) {
   return fixes.concat([...dimensions].sort((a,b)=>scores[a]-scores[b]).map(k=>tips[k])).slice(0,3);
 }
 
+export const methodTag = method => method ? `<span class="method" data-method="${method}">${icon(method === 'typed' ? 'keyboard' : 'mic')}${methodLabels[method]}</span>` : '';
+// For example "3 by voice · 1 typed". Skipped questions have no method.
+export function methodSummary(results) {
+  const names = {voice:'by voice', typed:'typed', both:'voice + typed'};
+  return Object.keys(names).map(k=>[results.filter(r=>r.method === k).length,names[k]])
+    .filter(([n])=>n).map(([n,name])=>n+' '+name).join(' · ');
+}
+
 export function summarise(results) {
   const average = pick => round1(results.reduce((sum,r)=>sum+pick(r),0)/results.length);
   const sum = k => results.reduce((n,r)=>n+r.delivery[k],0);
@@ -38,7 +46,7 @@ export function summarise(results) {
 
 function stats(d) {
   const conf = d.confidence;
-  const items = [['Words',d.words],['Filler words',d.fillers],['WPM',d.wpm ?? 'Typed'],
+  const items = [['Words',d.words],['Filler words',d.fillers],['WPM',d.wpm ?? '–'],
     ['Time used',time(d.seconds)+' / '+time(d.limit)]];
   if (conf !== null && conf !== undefined) items.push(['Confidence', conf + '/10 · ' + confidenceLabel(conf)]);
   return `<dl class="stats">${items.map(([k,v])=>`<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>`;
@@ -99,7 +107,8 @@ export function report(session) {
   const weak = results.filter(r=>r.score<weakThreshold);
   return `<div class="report panel">
     <div class="report-top"><div><h2>Overall score</h2><div class="big-score">${s.score}<small> / 10</small></div>
-      <p class="muted">${results.length} questions · ${results.filter(r=>r.skipped).length} skipped</p>
+      <p class="muted">${results.length} question${results.length === 1 ? '' : 's'} · ${results.filter(r=>r.skipped).length} skipped</p>
+      ${methodSummary(results) ? `<p class="muted">Answers: ${methodSummary(results)}</p>` : ''}
       ${dimensionsList(s.scores)}</div>${radar(s.scores)}</div>
     ${(o => o ? `<section><h2>Body language · ${o.score}/10</h2><p class="muted">Average of ${o.answers} video answer${o.answers === 1 ? '' : 's'}, measured on this device.</p>
       <ul>${o.tips.map(t=>'<li>'+esc(t)+'</li>').join('')}</ul></section>` : '')(bodyOverview(results))}
@@ -110,19 +119,19 @@ export function report(session) {
     <section><h2>Question breakdown</h2><p class="muted">Expand a question to review its feedback.</p>
     <table><thead><tr><th scope="col">Question</th><th scope="col">Time</th><th scope="col">Score</th></tr></thead>
     <tbody>${results.map((r,i)=>`<tr><th scope="row"><button data-toggle="${i}" aria-expanded="false" aria-controls="detail-${i}">
-      ${icon('down')}<span>${i+1}. ${esc(r.question.q)}${r.attempts > 1 ? `<small class="attempts">Best of ${r.attempts} attempts</small>` : ''}</span></button></th><td>${time(r.delivery.seconds)}</td>
+      ${icon('down')}<span>${i+1}. ${esc(r.question.q)}${r.attempts > 1 ? `<small class="attempts">Best of ${r.attempts} attempts</small>` : ''}${methodTag(r.method)}</span></button></th><td>${time(r.delivery.seconds)}</td>
       <td><b>${r.score}/10</b><small>${r.skipped ? 'Skipped' : r.mode}</small></td></tr>
       <tr class="detail" id="detail-${i}" hidden><td colspan="3">
         ${r.answer ? `<div class="print-answer"><h3>Your answer</h3><p class="verbatim">${esc(r.answer)}</p></div>` : ''}
         ${review(r)}</td></tr>`).join('')}</tbody></table></section>
     <div class="actions no-print"><button class="secondary" data-action="download">${icon('download')}Download report</button>
     <button class="secondary" data-action="print">${icon('print')}Print / Save PDF</button>
-    <button class="primary" data-action="${weak.length ? 'weak' : 'home'}">${weak.length ? 'Practice weak questions again' : 'New interview'} ${icon('arrow')}</button></div>
+    <button class="primary" data-action="${weak.length ? 'weak' : 'home'}">${weak.length ? 'Practise weak questions again' : 'New interview'} ${icon('arrow')}</button></div>
     </div>`;
 }
 
 function deliveryText(d) {
-  return `${d.words} words · ${d.fillers} fillers · ${d.wpm === null ? 'Typed answer' : d.wpm+' WPM'} · ${time(d.seconds)} of ${time(d.limit)}`;
+  return `${d.words} words · ${d.fillers} fillers · ${d.wpm === null ? 'pace not measured' : d.wpm+' WPM'} · ${time(d.seconds)} of ${time(d.limit)}`;
 }
 const scoreText = scores => dimensions.map(k=>k+' '+scores[k]+'/10').join(' · ');
 const quote = text => String(text).replace(/[<>]/g, ch=> ch === '<' ? '&lt;' : '&gt;').replace(/^/gm,'> ');
@@ -130,10 +139,11 @@ const quote = text => String(text).replace(/[<>]/g, ch=> ch === '<' ? '&lt;' : '
 export function markdown(session) {
   const s = summarise(session.results);
   return ['# ZapInterview report', [session.role,session.round,dateLabel(session.date)].filter(Boolean).join(' · '),
-    '## Overall score — '+s.score+'/10', scoreText(s.scores), deliveryText(s),
+    '## Overall score — '+s.score+'/10', scoreText(s.scores), deliveryText(s), ...(methodSummary(session.results) ? ['Answers: '+methodSummary(session.results)] : []),
     '## Top 3 things to fix', s.fixes.map((f,i)=> (i+1)+'. '+f).join('\n'),
     '## Strongest answer', s.strongest ? quote(s.strongest.question.q+'\n'+s.strongest.answer) : 'No answers submitted.',
     ...session.results.flatMap((r,i)=>['## Question '+(i+1)+' — '+r.score+'/10 · '+(r.skipped?'Skipped':r.mode)
+      +(r.method ? ' · '+methodLabels[r.method] : '')
       +(r.attempts > 1 ? ' · Best of '+r.attempts+' attempts' : ''),
       quote(r.question.q),scoreText(r.scores),deliveryText(r.delivery),...(r.body ? [bodyText(r.body)] : []),'### Your answer',quote(r.answer||'Skipped'),
       '**Covered** — '+(r.covered.join(', ')||'None'),'**Missed** — '+(r.missed.join(', ')||'None'),

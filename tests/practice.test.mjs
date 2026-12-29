@@ -56,9 +56,9 @@ test('progress migrates old local dates and saves one date per day and one score
   assert.equal(progress.history[0].count, 1);
   assert.equal(progress.history[0].breakdown[0].attempts, 3);
   assert.doesNotMatch(raw, /blob:private|My answer/);
-  assert.equal(storage.practiceLine(progress, '2026-01-01'), '🔥 2-day practice streak · 3 sessions · best score 7.4');
+  assert.equal(storage.practiceLine(progress, '2026-01-01'), '2-day practice streak · 3 sessions · best score 7.4');
   for (let i=0; i<100; i++) storage.saveSession(session,store);
   const saved = storage.loadProgress(store);
   assert.equal(saved.history.length,100);
-  assert.equal(storage.practiceLine(saved, '2026-01-01'), '🔥 2-day practice streak · 103 sessions · best score 7.4');
+  assert.equal(storage.practiceLine(saved, '2026-01-01'), '2-day practice streak · 103 sessions · best score 7.4');
 });
