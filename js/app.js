@@ -46,6 +46,8 @@ function page(name, title, subtitle, body, notice = '') {
     <p>${esc(subtitle)}</p></div></div>
     <div class="wrap content">
     <p class="notice" role="status" ${notice ? '' : 'hidden'}>${esc(notice)}</p>${body}</div>`;
+  const footer = $('#footer');
+  if (footer) footer.hidden = ['interview','feedback','loading'].includes(name);
   window.scrollTo(0,0);
   $('h1').focus({preventScroll:true});
   announce(notice);
