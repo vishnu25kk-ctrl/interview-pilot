@@ -134,12 +134,14 @@ export function offlineScore(question, raw, language) {
 }
 
 // Without an AI key, a shallow answer still gets one probing follow-up about a point it missed.
-export function offlineFollowUp(question, result, language) {
-  if (question.followUp || question.repeat || result.skipped || result.score >= 7 || !result.missed.length || nonEnglish(language)) return null;
+export function offlineFollowUp(question, result, language, style = 'Standard', probeBelow = 7) {
+  if (question.followUp || question.repeat || result.skipped || result.score >= probeBelow || !result.missed.length || nonEnglish(language)) return null;
   const names = labels(question), index = names.indexOf(result.missed[0]);
   if (index < 0) return null;
   const point = /^[A-Z][a-z]/.test(names[index]) ? names[index][0].toLowerCase() + names[index].slice(1) : names[index];
   return {...question, id:question.id + '~follow', followUp:true, timeSec:60,
-    q:`Let\u2019s go one step further. You have not covered this yet: ${point}. What can you tell me about it?`,
+    q:style === 'Friendly' ? `Let\u2019s build on that. Could you also tell me a little about this: ${point}?`
+      : style === 'Tough' ? `That is not enough for me yet. You left this out: ${point}. Explain it, and tell me why it matters.`
+      : `Let\u2019s go one step further. You have not covered this yet: ${point}. What can you tell me about it?`,
     keyPoints:[question.keyPoints[index]], pointLabels:[names[index]]};
 }

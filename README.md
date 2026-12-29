@@ -23,6 +23,10 @@ Most people walk into interviews without ever hearing a real question out loud. 
 - **Resume-first:** drop a PDF, Word, TXT or Markdown resume. It is parsed in the browser and the role, experience and skills are detected for you to confirm or edit.
 - **Any job:** 155 built-in questions across 12 role packs, resume-based templates, and an "Other" option for any title. With a free Gemini key, questions are generated from your own resume and the job description.
 - **Feels like a real interview:** questions are read aloud, you answer by speaking against a timer with live captions, your answer is submitted when you stop talking, and a follow-up is asked when an answer is shallow.
+- **Coding round:** 26 problems (17 algorithm, 9 SQL) with a code editor. Write JavaScript, Python or SQL, run the examples, then submit against hidden tests. Code runs only in your browser, in a worker that stops endless loops.
+- **Aptitude round:** timed quantitative, logical and verbal multiple-choice questions for campus placements, with full working for every answer. Most are generated with calculated answers, so long sessions do not run out.
+- **Choose your interviewer:** Friendly, Standard or Tough changes the tone, the time and how often you are probed. The scoring standard stays the same.
+- **Difficulty that adapts:** questions step up after a strong answer and down after a weak one. Turn it off to stay at one level.
 - **Coaching, not just a score:** accuracy, depth, structure (STAR) and communication, covered and missed points, a "say it better" rewrite that never invents experience, plus filler words and speaking pace.
 - **Gets you better over time:** a report with a radar chart and the top three fixes, Markdown and PDF export, history, and spaced repetition for weak questions.
 - **Shows the correct answer:** every question ends with a verdict, a full correct answer and a how-to-answer tip, so a wrong answer still teaches you something.
@@ -56,7 +60,7 @@ Run `npm run stamp`, then `npm test`. The stamp adds a version to every script a
 
 1. Drop a **PDF, DOCX, TXT or MD** resume on the upload area or select **browse files**. You can also choose **Paste resume text** or **Try a sample**. Add a job description or a target title if you have one.
 2. Check the estimated experience and top skills. Edit **Target role** or select a **Role pack** to change direction. To practise without a resume, pick a pack, enter a job title, choose **Other (type a role)** or leave the form empty for general practice.
-3. Set your experience and choose **5, 8 or 12** questions. Pick **Technical / role-specific**, **Behavioural / HR**, **Mixed** or **Resume deep-dive**. Use the last option to practise explaining your contributions, choices and results.
+3. Set your experience and choose **5, 8 or 12** questions. Pick **Technical / role-specific**, **Behavioural / HR**, **Mixed**, **Resume deep-dive**, **Coding** or **Aptitude**. Use the resume option to practise explaining your contributions, choices and results. Then pick an interviewer style.
 4. Allow the microphone on the check screen, then choose **Start interview**. Each question is read aloud and the app starts listening by itself. After 6 seconds of silence (4, 6 or 10 in Settings) a countdown submits your answer. Keep talking to cancel it. **Mute**, **Repeat**, **Type**, **Camera** and **Skip** are always available. To hold all feedback until the report, choose **At the end** under Feedback.
 5. Review the score, covered and missed points and **Say it better**. With AI enabled, you can accept one optional follow-up if the answer lacks depth.
 6. Finish to see the score radar, question breakdown, delivery statistics, strongest answer and three coaching tips. Expand a question to inspect it. Download a Markdown report, print or save a PDF, or retry weak questions immediately.
@@ -115,6 +119,9 @@ flowchart TD
     Setup --> Roles["js/roles.js · packs and local profiles"]
     Setup --> Bank["data/questions.js · bank and templates"]
     Setup --> AI
+    App --> Rounds["js/rounds.js + js/practical.js · styles, coding, aptitude"]
+    Rounds --> Runner["js/runner.js · sandboxed code runner"]
+    Runner -->|Python and SQL only| Engines["jsDelivr · Pyodide and sql.js"]
     App --> Voice["js/speech.js · browser speech APIs"]
     App --> Score["js/scoring.js · rubric and delivery"]
     App --> AI["js/ai.js · complete(prompt, options)"]
@@ -134,7 +141,7 @@ Use a recent Node.js release with built-in test runner support for directory dis
 node --test tests/
 ```
 
-Tests cover TXT and Markdown extraction, invalid files, role and experience detection, templates, question counts across packs and rounds, AI profiles, rubric matching, STAR structure, fillers, speaking pace, JSON parsing, both provider request formats, simulated API errors, bank selection, reports, review scheduling, privacy and simulated microphone events. No key or network connection is needed for the Node tests.
+Tests cover TXT and Markdown extraction, invalid files, role and experience detection, templates, question counts across packs and rounds, AI profiles, rubric matching, STAR structure, fillers, speaking pace, JSON parsing, both provider request formats, simulated API errors, bank selection, reports, review scheduling, privacy and simulated microphone events. Every coding reference solution is run against its own tests, and aptitude answers are calculated a second way. No key or network connection is needed for the Node tests.
 
 For a browser smoke test, upload [the fictional TXT resume](tests/fixtures/mira-vale.txt) and [the matching PDF](tests/fixtures/mira-vale.pdf) separately. Both should show **Registered Nurse**, **4 years** and **Triage**. Try a five-question resume deep-dive, submit an answer, finish the round and open History. The saved summary should contain the role and scores without the resume or answer text.
 
@@ -152,7 +159,7 @@ ZapInterview was built in a day with OpenAI Codex (`codex exec`) doing the imple
 4. **Change request: stand out from paid tools.** Comparing ZapInterview with commercial interview coaches showed what candidates still pay for or cannot get at all. [CHANGE-2-UNIQUE.md](CHANGE-2-UNIQUE.md) asked Codex for six features: try again with score change, answer playback, resume-to-job match, a prep kit, Indian-language answers and a practice streak. Codex wrote them test-first. Review then found that its job matcher counted ordinary words such as "Summary" and "Highly" as skills, split "Machine Learning" and listed "BI" next to "Power BI". These were fixed with regression tests.
 5. **Later additions with Claude Code.** After the Codex build, the video interview with body-language feedback, the Learn page of free courses and videos, sessions of up to 1000 questions and interface polish were built with the Claude Code AI assistant, with the same test-first approach and live browser checks.
 
-The result: 91 passing tests, a live site, and an app that a nurse, a teacher or a Power BI developer can each use in under a minute, in their own language.
+The result: 120 passing tests, a live site, and an app that a nurse, a teacher or a Power BI developer can each use in under a minute, in their own language.
 
 ## Roadmap
 

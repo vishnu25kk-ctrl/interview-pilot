@@ -117,7 +117,8 @@ Data: ${JSON.stringify({role,resume})}`;
 
 export function studySheet(questions) {
   return questions.map(question=>({
-    q:question.q, modelAnswer:question.modelAnswer,
+    q:question.options ? `${question.q} (${question.options.join(' / ')})` : question.statement ? `${question.q}: ${question.statement}` : question.q,
+    modelAnswer:question.modelAnswer,
     tip:question.tip || (question.behavioural
       ? 'Use STAR. Describe the situation, your task, what you did and the result.'
       : 'Give a concrete example. Cover ' + labels(question).join(', ') + '.')

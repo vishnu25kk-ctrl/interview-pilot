@@ -67,7 +67,7 @@ export function pickVoice(voices = []) {
   return english.sort((a, b) => rank(b) - rank(a))[0] ?? null;
 }
 
-export function speak(text, onDone, localOnly = false) {
+export function speak(text, onDone, localOnly = false, {rate = 0.97, pitch = 1} = {}) {
   let ended = false, limit;
   function finish(notice = '') {
     if (ended) return;
@@ -99,7 +99,8 @@ export function speak(text, onDone, localOnly = false) {
       const voice = pickVoice(speechSynthesis.getVoices());
       if (voice) { utterance.voice = voice; utterance.lang = voice.lang; }
     }
-    utterance.rate = 0.97;
+    utterance.rate = rate;
+    utterance.pitch = pitch;
     utterance.onstart = () => {
       clearTimeout(watchdog);
       // Browsers sometimes never report the end of a long sentence. Allow ample reading time, then move on.
@@ -126,10 +127,10 @@ const fatal = ['not-allowed','service-not-allowed','audio-capture','network','la
 // minute, so it restarts until the candidate stops. In hands-free mode the answer ends after
 // `silence` ms without speech. onQuiet(ms) reports that countdown, and onQuiet(0) cancels it.
 // A late result after stop() may replace its interim words until the browser sends "end".
-export function listen({onText, onEnd, onQuiet = () => {}, language = defaultLanguage, handsFree = () => false,
+export function listen({onText, onEnd, onQuiet = () => {}, onUnclear = () => {}, language = defaultLanguage, handsFree = () => false,
   silence = 4000, now = () => performance.now(), recognition = new Recognition()}) {
   let base = '', text = '', first, last, started, runStart, quiet, flush, restart;
-  let auto = false, done = false, stopping = false, shortRuns = 0, resolve;
+  let auto = false, done = false, stopping = false, shortRuns = 0, unclear = 0, resolve;
   const ended = new Promise(r => { resolve = r; });
   function calm() {
     if (!quiet) return;
@@ -187,6 +188,9 @@ export function listen({onText, onEnd, onQuiet = () => {}, language = defaultLan
     const heard = Array.from(event.results, result => result[0].transcript.trim());
     text = [base, ...heard].filter(Boolean).join(' ');
     if (!stopping || last === undefined) last = now();
+    // Some browsers report speech without any words when the audio is too faint or noisy.
+    if (text) unclear = 0;
+    else if (++unclear === 3) onUnclear();
     onText(text);
     armSilence();
   };

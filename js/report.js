@@ -6,6 +6,7 @@ import {dimensions, methodLabels, round1, wpm, confidence, confidenceLabel} from
 import {radar} from './charts.js';
 import {escapeHTML as esc, time, icon, dateLabel, downloadMarkdown} from './ui.js';
 import {weakThreshold} from './storage.js';
+import {practicalMarkdown, practicalReview, practicalSummary} from './practical.js';
 
 function coaching(results, scores, stats) {
   const fixes = [];
@@ -94,6 +95,7 @@ function bodyBlock(b) {
 }
 const bodyText = b => b ? '**Body language** — '+b.score+'/10 · '+b.metrics.map(m=>m.label+': '+m.value).join(' · ')+'\n'+b.tips.map(t=>'- '+t).join('\n') : '';
 export function review(r) {
+  if (r.question.kind) return practicalReview(r, learnBlock(r));
   return `${dimensionsList(r.scores)}${stats(r.delivery)}${bodyBlock(r.body)}
     <div class="points">${['covered','missed'].map(k=>`<div><h3>${k === 'covered' ? 'Covered' : 'Missed'}</h3>
       ${r[k].length ? '<ul>'+r[k].map(p=>'<li>'+esc(p)+'</li>').join('')+'</ul>' : '<p>None</p>'}</div>`).join('')}</div>
@@ -101,13 +103,37 @@ export function review(r) {
     ${r.answer ? `<details><summary>Your answer ${icon('down')}</summary><p class="verbatim">${esc(r.answer)}</p></details>` : ''}`;
 }
 
+const manner = session => (session.style && session.style !== 'Standard' ? session.style + ' interviewer' : '');
+function breakdown(results) {
+  return `<section><h2>Question breakdown</h2><p class="muted">Expand a question to review its feedback.</p>
+    <table><thead><tr><th scope="col">Question</th><th scope="col">Time</th><th scope="col">Score</th></tr></thead>
+    <tbody>${results.map((r,i)=>`<tr><th scope="row"><button data-toggle="${i}" aria-expanded="false" aria-controls="detail-${i}">
+      ${icon('down')}<span>${i+1}. ${esc(r.question.q)}${r.attempts > 1 ? `<small class="attempts">Best of ${r.attempts} attempts</small>` : ''}${methodTag(r.method)}</span></button></th><td>${time(r.delivery.seconds)}</td>
+      <td><b>${r.score}/10</b><small>${r.skipped ? 'Skipped' : esc(r.mode)}</small></td></tr>
+      <tr class="detail" id="detail-${i}" hidden><td colspan="3">
+        ${r.answer && !r.question.kind ? `<div class="print-answer"><h3>Your answer</h3><p class="verbatim">${esc(r.answer)}</p></div>` : ''}
+        ${review(r)}</td></tr>`).join('')}</tbody></table></section>`;
+}
+const reportActions = weak => `<div class="actions no-print"><button class="secondary" data-action="download">${icon('download')}Download report</button>
+    <button class="secondary" data-action="print">${icon('print')}Print / Save PDF</button>
+    <button class="primary" data-action="${weak ? 'weak' : 'home'}">${weak ? 'Practise weak questions again' : 'New interview'} ${icon('arrow')}</button></div>`;
+function practicalReport(session) {
+  const {results} = session, s = practicalSummary(results), coding = results[0].question.kind === 'coding';
+  return `<div class="report panel"><div><h2>Overall score</h2><div class="big-score">${s.score}<small> / 10</small></div>
+      <p class="muted">${s.right} of ${results.length} ${coding ? 'solved with every test passing' : 'correct'} · ${results.filter(r=>r.skipped).length} skipped · ${time(s.seconds)} used of ${time(s.limit)}${manner(session) ? ' · ' + manner(session) : ''}</p></div>
+    <section><h2>Results by topic</h2><ul class="topic-list">${s.topics.map(t=>`<li><span>${esc(t.name)}</span><progress max="10" value="${t.sum / t.total}" aria-label="${esc(t.name)} score"></progress><b>${t.right} / ${t.total}</b></li>`).join('')}</ul>
+      <p>${s.weak.length ? 'Practise next: ' + esc(s.weak.join(', ')) + '.' : 'Full marks. Try a harder level or a tougher interviewer.'}</p></section>
+    ${breakdown(results)}${reportActions(results.some(r=>r.score<weakThreshold))}</div>`;
+}
+
 export function report(session) {
   const {results} = session;
+  if (results[0]?.question.kind) return practicalReport(session);
   const s = summarise(results);
   const weak = results.filter(r=>r.score<weakThreshold);
   return `<div class="report panel">
     <div class="report-top"><div><h2>Overall score</h2><div class="big-score">${s.score}<small> / 10</small></div>
-      <p class="muted">${results.length} question${results.length === 1 ? '' : 's'} · ${results.filter(r=>r.skipped).length} skipped</p>
+      <p class="muted">${results.length} question${results.length === 1 ? '' : 's'} · ${results.filter(r=>r.skipped).length} skipped${manner(session) ? ' · ' + manner(session) : ''}</p>
       ${methodSummary(results) ? `<p class="muted">Answers: ${methodSummary(results)}</p>` : ''}
       ${dimensionsList(s.scores)}</div>${radar(s.scores)}</div>
     ${(o => o ? `<section><h2>Body language · ${o.score}/10</h2><p class="muted">Average of ${o.answers} video answer${o.answers === 1 ? '' : 's'}, measured on this device.</p>
@@ -116,17 +142,8 @@ export function report(session) {
     ${s.wpm === null ? '<p class="muted small">Speaking pace (WPM) is measured for voice answers. Use the mic to see it.</p>' : ''}</section>
     <section class="insights"><div><h2>Top 3 things to fix</h2><ol>${s.fixes.map(f=>'<li>'+esc(f)+'</li>').join('')}</ol></div>
     <div><h2>Strongest answer</h2>${s.strongest ? `<p><b>${esc(s.strongest.question.q)}</b></p><p class="verbatim">${esc(s.strongest.answer)}</p>` : '<p>No answers submitted.</p>'}</div></section>
-    <section><h2>Question breakdown</h2><p class="muted">Expand a question to review its feedback.</p>
-    <table><thead><tr><th scope="col">Question</th><th scope="col">Time</th><th scope="col">Score</th></tr></thead>
-    <tbody>${results.map((r,i)=>`<tr><th scope="row"><button data-toggle="${i}" aria-expanded="false" aria-controls="detail-${i}">
-      ${icon('down')}<span>${i+1}. ${esc(r.question.q)}${r.attempts > 1 ? `<small class="attempts">Best of ${r.attempts} attempts</small>` : ''}${methodTag(r.method)}</span></button></th><td>${time(r.delivery.seconds)}</td>
-      <td><b>${r.score}/10</b><small>${r.skipped ? 'Skipped' : r.mode}</small></td></tr>
-      <tr class="detail" id="detail-${i}" hidden><td colspan="3">
-        ${r.answer ? `<div class="print-answer"><h3>Your answer</h3><p class="verbatim">${esc(r.answer)}</p></div>` : ''}
-        ${review(r)}</td></tr>`).join('')}</tbody></table></section>
-    <div class="actions no-print"><button class="secondary" data-action="download">${icon('download')}Download report</button>
-    <button class="secondary" data-action="print">${icon('print')}Print / Save PDF</button>
-    <button class="primary" data-action="${weak.length ? 'weak' : 'home'}">${weak.length ? 'Practise weak questions again' : 'New interview'} ${icon('arrow')}</button></div>
+    ${breakdown(results)}
+    ${reportActions(weak.length)}
     </div>`;
 }
 
@@ -137,6 +154,12 @@ const scoreText = scores => dimensions.map(k=>k+' '+scores[k]+'/10').join(' · '
 const quote = text => String(text).replace(/[<>]/g, ch=> ch === '<' ? '&lt;' : '&gt;').replace(/^/gm,'> ');
 
 export function markdown(session) {
+  if (session.results[0]?.question.kind) {
+    const p = practicalSummary(session.results);
+    return ['# ZapInterview report', [session.role,session.round,manner(session),dateLabel(session.date)].filter(Boolean).join(' · '), '## Overall score — '+p.score+'/10',
+      '## Results by topic', p.topics.map(t=>`- ${t.name}: ${t.right} of ${t.total}`).join('\n'),
+      ...session.results.flatMap((r,i)=>['## Question '+(i+1)+' — '+r.score+'/10 · '+(r.skipped ? 'Skipped' : r.mode), quote(r.question.q), ...practicalMarkdown(r)])].join('\n\n')+'\n';
+  }
   const s = summarise(session.results);
   return ['# ZapInterview report', [session.role,session.round,dateLabel(session.date)].filter(Boolean).join(' · '),
     '## Overall score — '+s.score+'/10', scoreText(s.scores), deliveryText(s), ...(methodSummary(session.results) ? ['Answers: '+methodSummary(session.results)] : []),

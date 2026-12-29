@@ -52,6 +52,15 @@ const CLOUD_GOOGLE = [
   course('Google Cloud training','Google Cloud','https://cloud.google.com/learn/training')];
 
 const catalogue = [
+  [/^(quantitative aptitude|aptitude)$/, [
+    course('Arithmetic: percentages, ratios and averages','Khan Academy','https://www.khanacademy.org/math/arithmetic'),
+    course('Statistics and probability','Khan Academy','https://www.khanacademy.org/math/statistics-probability')]],
+  [/^logical reasoning$/, [course('Logic I','MIT OpenCourseWare','https://ocw.mit.edu/courses/24-241-logic-i-fall-2009/')]],
+  [/^english (vocabulary|grammar)$/, [
+    course('English grammar lessons','British Council','https://learnenglish.britishcouncil.org/grammar'),
+    course('English vocabulary lessons','British Council','https://learnenglish.britishcouncil.org/vocabulary')]],
+  [/^(data structures and algorithms|dsa|algorithms|data structures)$/, [
+    course('Algorithms','Khan Academy','https://www.khanacademy.org/computing/computer-science/algorithms')]],
   [/^(sql|mysql|postgresql|postgres|t-sql|sql server|queries|database|databases|rdbms|pl\/sql|oracle)$/, SQL],
   [/^(python|pandas|numpy)$/, [
     course('Python','Kaggle Learn','https://www.kaggle.com/learn/python'),

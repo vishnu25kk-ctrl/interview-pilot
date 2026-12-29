@@ -97,3 +97,16 @@ test('personalised questions use only on-device speech synthesis', t => {
   assert.equal(spoken.voice,local);
   assert.equal(spoken.text,'Private project');
 });
+
+test('speech without recognisable words is reported once, and real words reset it', () => {
+  const recognition = {start() {}, stop() {}};
+  let unclear = 0;
+  listen({onText() {}, onEnd() {}, onUnclear:() => { unclear++; }, recognition});
+  const say = text => recognition.onresult({results:[[{transcript:text}]]});
+  say(''); say('');
+  assert.equal(unclear, 0);
+  say(''); say('');
+  assert.equal(unclear, 1);
+  say('hello'); say(''); say('');
+  assert.equal(unclear, 1);
+});

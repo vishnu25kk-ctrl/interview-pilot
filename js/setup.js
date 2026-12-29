@@ -7,9 +7,13 @@ import {jobMatch} from './match.js';
 import {detectProfile, tailor, topUp} from './ai.js';
 import {pitch, improvePitch, interviewerQuestions, studySheet, studyMarkdown} from './prep.js';
 import {selectQuestions, uniqueCount} from '../data/questions.js';
+import {aptitudeFocus} from '../data/aptitude.js';
+import {codingFocus} from '../data/coding.js';
+import {isPractical, paced, practicalQuestions, styles, styleOf} from './rounds.js';
 
 const levels = ['Fresher','2–5 yrs','5+ yrs'];
-const rounds = {Technical:'Technical / role-specific', HR:'Behavioural / HR', Mixed:'Mixed', 'Resume deep-dive':'Resume deep-dive'};
+const rounds = {Technical:'Technical / role-specific', HR:'Behavioural / HR', Mixed:'Mixed', 'Resume deep-dive':'Resume deep-dive', Coding:'Coding', Aptitude:'Aptitude'};
+const usualCount = round => round === 'Coding' ? 3 : round === 'Aptitude' ? 20 : 8;
 const feedbackModes = {each:'After each answer', end:'At the end, like a real interview'};
 
 function segments(label,name,values,selected) {
@@ -24,7 +28,7 @@ export const clampCount = n => Math.min(MAX_QUESTIONS, Math.max(1, Math.round(Nu
 export const duration = minutes => minutes < 60 ? minutes + ' min'
   : Math.floor(minutes / 60) + ' h' + (minutes % 60 ? ' ' + minutes % 60 + ' min' : '');
 
-export function setup({level,count,round,feedback='each',video=false,canVideo=true}) {
+export function setup({level,count,round,feedback='each',style='Standard',adaptive=true,video=false,canVideo=true}) {
   return `<form id="setup" class="panel" autocomplete="off">
     <div class="mode-tabs" role="tablist" aria-label="Input mode">
       <button type="button" class="mode-tab" role="tab" aria-selected="true" aria-controls="mode-resume" data-mode="resume">${icon('file')}Resume</button>
@@ -105,10 +109,14 @@ export function setup({level,count,round,feedback='each',video=false,canVideo=tr
           ${[5,8,12,50,100,500].map(n=>`<button type="button" class="chip" data-count="${n}">${n}</button>`).join('')}</div></div>
         <p id="count-note" class="muted small" hidden></p></fieldset>
     </div>
-    <div class="choices">${segments('Round type','round',Object.keys(rounds),round)}
-    ${segments('Feedback','feedback',Object.keys(feedbackModes),feedback)}</div>
+    <div class="choices"><div class="wide">${segments('Round type','round',Object.keys(rounds),round)}
+      <div class="round-focus" data-for="Coding" hidden><p class="muted small">Write JavaScript, Python or SQL and run it against real tests. No microphone needed.</p>${segments('Coding topic','codingFocus',codingFocus,'Algorithms')}</div>
+      <div class="round-focus" data-for="Aptitude" hidden><p class="muted small">Timed multiple-choice questions, like a campus placement test. No microphone needed.</p>${segments('Aptitude topic','aptitudeFocus',aptitudeFocus,'All')}</div></div>
+    <div>${segments('Interviewer style','style',Object.keys(styles),style)}<p class="muted small" id="style-note"></p></div>
+    <div>${segments('Feedback','feedback',Object.keys(feedbackModes),feedback)}
+      <label class="check-row"><input type="checkbox" name="adaptive" id="adaptive" ${adaptive ? 'checked' : ''}> Make questions harder or easier as I answer</label></div></div>
     <div class="form-footer">
-      <div class="meta">${icon('clock')}<span id="duration"></span><span class="dot"></span>${icon('mic')}Answer by speaking
+      <div class="meta">${icon('clock')}<span id="duration"></span><span class="dot"></span><span id="answer-by"></span>
         <label class="video-opt"><input type="checkbox" id="video-mode" ${video?'checked':''} ${canVideo?'':'disabled'}> Camera on, with body-language feedback</label></div>
       <div class="actions"><button type="button" id="prep" class="secondary" aria-expanded="false" aria-controls="kit" disabled>Prep kit</button>
       <button class="primary start">Start interview ${icon('arrow')}</button></div>
@@ -135,7 +143,7 @@ export function bindSetup(form, options, start, draft) {
   const title = find('#title'), file = find('#resume-file'), zone = find('#dropzone');
   const status = find('#analysis span'), local = find('#local'), error = find('#file-error');
   const prep = find('#prep'), kit = form.nextElementSibling;
-  let profile, config, questions, request, upload, editedTitle = false, editedLevel = false;
+  let profile, config, questions, request, upload, editedTitle = false, editedLevel = false, editedCount = false, editedFocus = false;
   let failure, analysing, plan, sampleJob = false, mode = 'resume', stash;
   const initialLevel = experience.value;
   const hasText = ()=>Boolean(resume.value.trim() || job.value.trim());
@@ -155,7 +163,7 @@ export function bindSetup(form, options, start, draft) {
   function prepareKit() {
     const controller = new AbortController();
     const current = plan = {controller, questions, failure};
-    const ai = options.key && !failure;
+    const ai = options.key && !failure && !isPractical(config.round);
     kit.innerHTML = `<div class="row"><h2 id="kit-title" tabindex="-1">Prep kit · ${esc(config.title)}</h2>
       <button class="link no-print" id="close-kit">Close</button></div>
       <section><h3>Tell me about yourself</h3>
@@ -186,7 +194,7 @@ export function bindSetup(form, options, start, draft) {
       render();
     };
     current.ready = tailor(config,resume.value.trim(),job.value.trim(),opts).then(list=>{
-      if (!opts.signal.aborted) current.questions = topUp(list,questions,config.count);
+      if (!opts.signal.aborted) current.questions = topUp(paced(list,config.style),questions,config.count);
     }).catch(err=>{
       if (opts.signal.aborted) return;
       current.failure = err;
@@ -214,14 +222,23 @@ export function bindSetup(form, options, start, draft) {
     prep.disabled = !chosen || Boolean(upload);
     const pack = manual ? role.value : packFor(chosen);
     const level = levels.indexOf(experience.value)+1;
+    const practical = isPractical(round.value);
+    // Data roles are asked SQL more often than algorithms.
+    if (!editedFocus) form.elements.codingFocus.value = pack === 'data' ? 'SQL' : 'Algorithms';
     config = {role:pack, title:chosen || 'General interview', level, experience:experience.value,
-      count:clampCount(count.value),round:round.value,feedback:form.elements.feedback.value,gaps:profile.gaps, company:company.value.trim()};
-    questions = selectQuestions(config, profile);
+      count:clampCount(count.value),round:round.value,feedback:form.elements.feedback.value,gaps:profile.gaps, company:company.value.trim(),
+      style:form.elements.style.value, adaptive:form.elements.adaptive.checked,
+      focus:round.value === 'Coding' ? form.elements.codingFocus.value : form.elements.aptitudeFocus.value};
+    questions = paced(practical ? practicalQuestions(config) : selectQuestions(config, profile), config.style);
+    form.querySelectorAll('.round-focus').forEach(box=>{ box.hidden = box.dataset.for !== round.value; });
+    find('#style-note').textContent = practical ? {Friendly:'25% more time.', Standard:'Standard time.', Tough:'25% less time.'}[config.style] : styleOf(config.style).about;
+    find('#answer-by').innerHTML = practical ? icon('keyboard')+(round.value === 'Coding' ? 'Write and run code' : 'Choose an answer') : icon('mic')+'Answer by speaking';
+    find('.video-opt').hidden = practical;
     form.querySelectorAll('[data-count]').forEach(chip=>chip.setAttribute('aria-pressed', String(Number(chip.dataset.count) === config.count)));
     const note = find('#count-note');
     const different = uniqueCount(questions);
-    note.hidden = different >= config.count || Boolean(options.key);
-    note.textContent = `You will get all ${config.count} questions. Without an AI key, ${different} are different and the rest come back as "Practice again" rounds in a new order. Add a free Gemini key in Settings to get ${config.count} different questions.`;
+    note.hidden = different >= config.count || (Boolean(options.key) && !practical);
+    note.textContent = practical ? `There are ${different} different questions for this choice. The rest come back as "Practice again" rounds.` : `You will get all ${config.count} questions. Without an AI key, ${different} are different and the rest come back as "Practice again" rounds in a new order. Add a free Gemini key in Settings to get ${config.count} different questions.`;
     const minutes = Math.ceil(questions.reduce((total,q)=>total+q.timeSec,0)/60);
     find('#duration').textContent = 'About ' + duration(minutes);
     find('#preview').hidden = !hasText() && role.value !== 'other' && !editedTitle;
@@ -393,16 +410,18 @@ export function bindSetup(form, options, start, draft) {
   form.addEventListener('click', event=>{
     const step = event.target.closest('[data-step]');
     if (step) {
+      editedCount = true;
       count.value = clampCount(Math.max(1, (Number(count.value) || 0) + Number(step.dataset.step)));
       refresh();
       return;
     }
     const chip = event.target.closest('[data-count]');
     if (!chip) return;
+    editedCount = true;
     count.value = chip.dataset.count;
     refresh();
   });
-  count.addEventListener('input', ()=>{ if (count.value && count.checkValidity()) refresh(); });
+  count.addEventListener('input', ()=>{ editedCount = true; if (count.value && count.checkValidity()) refresh(); });
   form.onchange = event=>{
     const input = event.target;
     if (input === resume || input === job) {
@@ -415,7 +434,9 @@ export function bindSetup(form, options, start, draft) {
       if (role.value === 'other') title.focus();
     }
     if (input.name === 'experience') editedLevel = true;
-    if (input.type === 'radio') refresh();
+    if (input.name === 'codingFocus') editedFocus = true;
+    if (input.name === 'round' && !editedCount) count.value = usualCount(input.value);
+    if (input.type === 'radio' || input.name === 'adaptive') refresh();
     if (input === count) { count.value = clampCount(count.value); refresh(); }
   };
   form.onsubmit = async event=>{
@@ -456,17 +477,18 @@ export function bindSetup(form, options, start, draft) {
   company.addEventListener('input',refresh);
 
   // Text typed here survives a visit to another page. It stays in memory and is never saved.
-  const kept = ['resume','job','company','role','experience','round','feedback','count'];
+  const kept = ['resume','job','company','role','experience','round','feedback','count','style','codingFocus','aptitudeFocus'];
   if (draft) {
     for (const name of kept) form.elements[name].value = draft[name];
-    ({editedTitle, editedLevel, sampleJob} = draft);
+    form.elements.adaptive.checked = draft.adaptive;
+    ({editedTitle, editedLevel, editedCount, editedFocus, sampleJob} = draft);
     if (editedTitle) title.value = draft.title;
     if (resume.value.trim()) fileStatus('Your resume is still here.');
   }
   updateOptions(options);
   if (draft) showMode(draft.mode);
   const takeDraft = ()=>({...Object.fromEntries(kept.map(name=>[name,form.elements[name].value])), ...stash,
-    title:title.value, editedTitle, editedLevel, sampleJob, mode});
+    title:title.value, adaptive:form.elements.adaptive.checked, editedTitle, editedLevel, editedCount, editedFocus, sampleJob, mode});
   return {updateOptions,draft:takeDraft,dispose:()=>{ request?.abort(); plan?.controller.abort(); }};
 }
 

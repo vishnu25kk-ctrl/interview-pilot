@@ -9,6 +9,9 @@ import {learnFor, learnTopic, suggestions, videoLanguages, videoLanguageFor} fro
 import {openCamera, liveStatus, preloadTracking} from './body.js';
 import {interviewer, photoInterviewer} from './avatar.js';
 import {loadFace, saveFace, clearFace} from './face.js';
+import {adapt, isPractical, nextLevel, opening, paced, spares, styleOf} from './rounds.js';
+import {mark, mountEditor, practicalPanel, runExamples} from './practical.js';
+import {closeRunner} from './runner.js';
 
 const $ = selector => document.querySelector(selector);
 const main = $('#main');
@@ -18,7 +21,7 @@ prefs.language.innerHTML = Object.entries(languages).map(([code,name])=>`<option
 prefs.pause.innerHTML = pauses.map(n=>`<option value="${n}">${n} seconds</option>`).join('');
 let options = loadSettings();
 setVideoLanguage(options.language);
-let defaults = {level:2, count:8, round:'Mixed', feedback:'each'};
+let defaults = {level:2, count:8, round:'Mixed', feedback:'each', style:'Standard', adaptive:true};
 let session, turn, pending, view, confirmation, setupForm, playback, draft;
 const sessionViews = ['ready','interview','feedback','loading'];
 const busy = () => sessionViews.includes(view);
@@ -179,9 +182,9 @@ $('#confirm').addEventListener('close', event => {
   confirmation = null;
 });
 
-function begin(questions, role, round, feedback = 'each') {
+function begin(questions, role, round, feedback = 'each', {style = 'Standard', adaptive = false, level = 2} = {}) {
   closeCamera();
-  session = {questions, role, round, results:[], index:0, feedback, offline:false, followUps:0, notice:'', ...voicePreferences()};
+  session = {questions, role, round, results:[], index:0, feedback, style, adaptive, level, spare:[], practical:Boolean(questions[0]?.kind), offline:Boolean(questions[0]?.kind), followUps:0, notice:'', ...voicePreferences()};
 }
 function voicePreferences() {
   return {read:canSpeak && options.read, voice:canListen && options.voice, handsFree:canListen && options.handsFree, video:canVideo && options.video};
@@ -247,14 +250,15 @@ function fallback(error) {
 }
 function requestOptions() {
   pending = new AbortController();
-  return {key:options.key, provider:options.provider, language:options.language, signal:pending.signal};
+  return {key:options.key, provider:options.provider, language:options.language, style:session.style, signal:pending.signal};
 }
 
 async function start(config, questions, resume, job, failure, prepared) {
-  defaults = {level:config.level, count:config.count, round:config.round, feedback:config.feedback};
-  begin(questions,config.company ? config.title+' at '+config.company : config.title,config.round,config.feedback);
-  if (failure) fallback(failure);
-  else if (options.key && !prepared) {
+  defaults = {level:config.level, count:config.count, round:config.round, feedback:config.feedback, style:config.style, adaptive:config.adaptive};
+  begin(questions,config.company ? config.title+' at '+config.company : config.title,config.round,config.feedback,config);
+  const practical = isPractical(config.round);
+  if (failure && !practical) fallback(failure);
+  else if (options.key && !prepared && !practical) {
     page('loading','Preparing your interview',config.title,
       `<div class="panel empty"><p role="status" id="loading-status">Creating ${config.count} questions for your role and round…</p><button class="secondary" data-action="offline">Use built-in questions now</button></div>`);
     const request = requestOptions();
@@ -263,18 +267,19 @@ async function start(config, questions, resume, job, failure, prepared) {
       const tailored = await tailor(config, resume, job, {...request,
         onProgress:(done,total)=>{ if (status && total > 20) status.textContent = `Creating questions… ${done} of ${total}`; }});
       if (request.signal.aborted) return;
-      session.questions = topUp(tailored,questions,config.count);
+      session.questions = topUp(paced(tailored,config.style),questions,config.count);
     } catch (err) {
       if (request.signal.aborted) return;
       fallback(err);
     }
     pending = null;
   }
+  if (config.adaptive) session.spare = spares(config,session.questions);
   ready();
 }
 
 function retry(questions, role) {
-  begin(questions, role, 'Review', defaults.feedback);
+  begin(questions, role, 'Review', defaults.feedback, {style:session?.style ?? defaults.style});
   ready();
 }
 
@@ -323,7 +328,18 @@ function ready() {
   const toggle = (id, on, enabled, title, text) => `<label class="switch-row"><span><b>${title}</b><small>${text}</small></span>
     <input type="checkbox" class="switch" id="${id}" ${on ? 'checked' : ''} ${enabled ? '' : 'disabled'}></label>`;
   const minutes = Math.ceil(session.questions.reduce((sum,q)=>sum+q.timeSec,0)/60);
-  page('ready','Ready to start?',session.role+' · '+session.round+' · '+session.questions.length+' question'+(session.questions.length === 1 ? '' : 's')+' · up to '+minutes+' min',
+  const summary = session.role+' · '+session.round+' · '+session.questions.length+' question'+(session.questions.length === 1 ? '' : 's')+' · up to '+minutes+' min'
+    +(session.style === 'Standard' ? '' : ' · '+session.style+' interviewer');
+  if (session.practical) {
+    const coding = session.questions[0].kind === 'coding';
+    page('ready','Ready to start?',summary,`<section class="panel ready-panel"><h2>${coding ? 'How the coding round works' : 'How the aptitude round works'}</h2>
+      <ul class="how">${(coding ? ['Read the problem, write your solution and choose Run tests as often as you like.', 'Submit code runs extra hidden tests. Your score is the share of tests that pass.', 'Your code runs only on this device. Python and SQL download a free engine the first time.']
+        : ['Each question has one right answer and its own timer.', 'Keep paper and a pen ready. There is no penalty for a wrong answer.', 'You will see the full working for every question.']).map(x=>'<li>'+x+'</li>').join('')}</ul>
+      <div class="actions"><button class="primary" data-action="start-typing">Start round ${icon('arrow')}</button></div></section>`,session.notice);
+    session.notice = '';
+    return;
+  }
+  page('ready','Ready to start?',summary,
     `<section class="panel ready-panel">
       <div id="mic-check" class="mic-check" data-state="waiting">
         <span class="mic-badge">${icon('mic')}</span>
@@ -359,7 +375,8 @@ function starHelper() {
 function difficultyTag(question) {
   const d = question.difficulty ?? 2;
   const label = d <= 1 ? 'Easy' : d >= 3 ? 'Hard' : 'Medium';
-  return `<span class="diff-tag diff-${label.toLowerCase()}">${label}</span>`;
+  const moved = question === session.questions[session.index] && session.moved;
+  return `<span class="diff-tag diff-${label.toLowerCase()}">${label}</span>${moved ? `<span class="small moved">${moved === 'harder' ? 'Stepping up' : 'Stepping down'}</span>` : ''}`;
 }
 
 function questionPanel(question) {
@@ -376,6 +393,7 @@ function questionPanel(question) {
       </figure>
       <p id="cam-status" class="muted small cam-status" role="status">Starting camera…</p>
     </div>` : ''}
+    ${turn.lead ? `<p class="lead muted">${esc(turn.lead)}</p>` : ''}
     <h2 id="prompt" class="prompt">${esc(question.q)}</h2>
     ${question.behavioural ? starHelper() : ''}
     <div class="answer" data-state="idle">
@@ -396,15 +414,48 @@ function questionPanel(question) {
   </section>`;
 }
 
+function askPractical(question) {
+  playback = null;
+  const current = turn = {question, started:null, submitted:false};
+  page('interview','Question '+(session.index+1)+' of '+session.questions.length,session.role+' · '+session.round,practicalPanel(question,difficultyTag(question)),session.notice);
+  main.classList.toggle('coding',question.kind === 'coding');
+  session.notice = '';
+  mountEditor(current);
+  startTimer(current);
+}
+async function submitPractical(current, skip, expired) {
+  current.finalising = true;
+  const seconds = Math.min(current.question.timeSec,(performance.now()-current.started)/1000);
+  const buttons = [...main.querySelectorAll('button')];
+  buttons.forEach(b=>{b.disabled=true;});
+  $('#mic-notice').textContent = current.question.kind === 'coding' && !skip ? 'Running every test…' : '';
+  const marked = await mark(current,skip,expired);
+  if (turn !== current) return;
+  current.finalising = false;
+  if (marked.notice) {
+    buttons.forEach(b=>{b.disabled=false;});
+    $('#mic-notice').textContent = marked.notice;
+    return;
+  }
+  current.submitted = true;
+  clearInterval(current.interval);
+  turn = null;
+  const result = {question:current.question, expired, method:null, covered:[], missed:[], scores:{}, delivery:{seconds:Math.round(seconds),limit:current.question.timeSec}, ...marked};
+  session.results[session.index] = bestAttempt(session.results[session.index],result);
+  if (session.feedback === 'end' || (skip && !expired)) advance();
+  else showFeedback(result);
+}
+
 function ask() {
   playback?.dispose();
+  if (session.questions[session.index].kind) return askPractical(session.questions[session.index]);
   playback = answerAudio(showPlayback, stream => {
     const current = turn;
     current?.stopMeter?.();
     if (current) current.stopMeter = meter(stream, level => $('.answer')?.style.setProperty('--level',level.toFixed(2)));
   });
   const question = session.questions[session.index];
-  const current = turn = {question, spokenWords:0, speechSeconds:0, spoken:false, typed:false, started:null, submitted:false};
+  const current = turn = {question, lead:question.followUp ? '' : opening(session.style,session.index), spokenWords:0, speechSeconds:0, spoken:false, typed:false, started:null, submitted:false};
   page('interview', (question.followUp ? 'Follow-up · ' : '') + 'Question '+ (session.index+1)+' of '+session.questions.length,
     session.role+' · '+session.round, questionPanel(question), session.notice);
   session.notice = '';
@@ -451,12 +502,15 @@ function beginAnswer(current) {
 
 function readQuestion(current) {
   setState('asking');
-  current.stopReading = speak(current.question.q, notice => {
+  // The opening remark is said once. Repeat reads the question only.
+  const text = [current.lead,current.question.q].filter(Boolean).join(' ');
+  current.lead = '';
+  current.stopReading = speak(text, notice => {
     current.stopReading = null;
     if (turn !== current || current.submitted) return;
     if (notice) $('#mic-notice').textContent = notice;
     if (!current.mic) beginAnswer(current);
-  }, current.question.personal || current.question.generated);
+  }, current.question.personal || current.question.generated, styleOf(session.style));
 }
 function repeatQuestion() {
   const current = turn;
@@ -528,7 +582,10 @@ function openMic() {
   show();
   const onText = text => {
     if (turn !== current) return;
-    if (text.trim()) current.spoken = true;
+    if (text.trim()) {
+      current.spoken = true;
+      $('#mic-notice').textContent = '';
+    }
     answer.value = [prefix,text].filter(Boolean).join(' ');
     show();
     updateWords();
@@ -551,19 +608,21 @@ function openMic() {
   }
   try {
     playback.start();
-    current.mic = listen({onText, onEnd, onQuiet:ms=>countdown(current,ms), silence:options.pause*1000,
+    current.mic = listen({onText, onEnd, onQuiet:ms=>countdown(current,ms),
+      onUnclear:()=>{ if (turn === current) $('#mic-notice').textContent = 'I can hear you, but I cannot make out the words. Move closer to the microphone, or choose Type.'; }, silence:options.pause*1000,
       language:options.language, handsFree:()=>session.handsFree});
   }
   catch { onEnd({notice:'The microphone is unavailable. You can type your answer.'}); }
 }
 
-// One follow-up for every three questions keeps the interview close to its planned length.
+// Limiting follow-ups (one for every three questions by default) keeps the interview close to its planned length.
 const mayFollowUp = question => options.followUp && !question.followUp
-  && session.followUps < Math.ceil(session.questions.filter(q=>!q.followUp).length / 3);
+  && session.followUps < Math.ceil(session.questions.filter(q=>!q.followUp).length / styleOf(session.style).every);
 
 async function submit(skip = false, expired = false) {
   const current = turn;
   if (!current || current.submitted || current.finalising) return;
+  if (current.question.kind) return submitPractical(current,skip,expired);
   const input = $('#answer');
   if (current.mic) {
     current.finalising = true;
@@ -607,7 +666,7 @@ async function submit(skip = false, expired = false) {
   }
   turn = null;
   const result = {...record,...(feedback ?? offlineScore(question,answer,options.language))};
-  if (!feedback && mayFollowUp(question)) result.followUp = offlineFollowUp(question,result,options.language);
+  if (!feedback && mayFollowUp(question)) result.followUp = offlineFollowUp(question,result,options.language,session.style,styleOf(session.style).probeBelow);
   if (result.followUp) { session.followUp = result.followUp; session.followUps++; }
   session.results[session.index] = bestAttempt(session.results[session.index],result);
   if (session.feedback === 'end') advance(Boolean(result.followUp));
@@ -617,7 +676,7 @@ async function submit(skip = false, expired = false) {
 
 function showPlayback() {
   const player = $('#playback');
-  if (!player || !playback.urls.length) return;
+  if (!player || !playback?.urls.length) return;
   player.innerHTML = `<h3 id="listen-label">Listen to your answer</h3>
     ${playback.urls.map(url=>`<audio controls aria-labelledby="listen-label" src="${esc(url)}"></audio>`).join('')}`;
 }
@@ -627,7 +686,7 @@ function showFeedback(result) {
   const attempt = attemptLabel(session.results[session.index],result);
   const notice = [result.expired?'Time\'s up. Your current answer was submitted.':'',session.notice].filter(Boolean).join(' ');
   session.notice = '';
-  page('feedback', 'Answer feedback', 'Question '+(session.index+1)+' of '+session.questions.length+' · '+result.mode+' scoring',
+  page('feedback', 'Answer feedback', 'Question '+(session.index+1)+' of '+session.questions.length+' · '+(session.practical ? (result.skipped ? 'Skipped' : result.mode) : result.mode+' scoring'),
     `<section class="panel feedback-panel">
       <div class="feedback-head"><div><h2>${esc(result.question.q)}</h2>${result.method ? `<p class="answered">Answer given: ${methodTag(result.method)}</p>` : ''}</div><strong>${result.score}<small> / 10</small></strong></div>
       ${attempt ? `<p class="attempts">${esc(attempt)}</p>` : ''}
@@ -639,15 +698,19 @@ function showFeedback(result) {
       <button class="primary" data-action="next">${last?'View report':'Next question'} ${icon('arrow')}</button></div>
     </section>`,notice);
   showPlayback();
-  announce([notice,attempt || 'Score '+result.score+' out of ten.', result.note || 'Missed points. '+(result.missed.join(', ')||'None')].join(' '));
+  announce([notice,attempt || 'Score '+result.score+' out of ten.', session.practical ? '' : result.note || 'Missed points. '+(result.missed.join(', ')||'None')].join(' '));
 }
 
 function advance(followUp = false) {
   if (followUp) session.questions.splice(session.index+1,0,session.followUp);
+  session.moved = '';
+  if (!followUp && session.adaptive) session.level = nextLevel(session.level,session.results);
   session.index++;
+  if (!followUp && session.adaptive) session.moved = adapt(session,session.index);
   if (session.index < session.questions.length) ask();
   else {
-    playback.dispose();
+    playback?.dispose();
+    closeRunner();
     session.date = Date.now();
     let notice = '';
     try { saveSession(session); }
@@ -658,6 +721,7 @@ function advance(followUp = false) {
 
 function exitSession() {
   playback?.dispose();
+  closeRunner();
   if (turn) {
     const old = turn;
     turn = null;
@@ -692,6 +756,13 @@ const actions = {
   'start-voice':()=>ask(),
   'start-typing':()=>{ session.voice = false; ask(); },
   mic:toggleMic, type:toggleTyping, repeat:repeatQuestion, camera:toggleCamera, skip:()=>submit(true), submit:()=>submit(),
+  'run-code':async ()=>{
+    const current = turn, button = $('[data-action="run-code"]');
+    if (!current || current.finalising) return;
+    button.disabled = true;
+    await runExamples(current);
+    if (!current.finalising) button.disabled = false;
+  },
   again:ask, next:()=>advance(), follow:()=>advance(true),
   // Long sessions (for example 500 questions) can stop after any answer and still get a full report.
   finish:()=>{ session.questions.length = session.index + 1; advance(); },

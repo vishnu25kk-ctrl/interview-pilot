@@ -672,6 +672,22 @@ export function uniqueCount(questions) {
   return questions.filter(q => !q.repeat).length;
 }
 
+function rolePool(role, title) {
+  const pool = questions.filter(q=>q.role===role && !q.behavioural && role!=='generic');
+  // Preserve focused practice for the original three specialities within the data pack.
+  const track = role !== 'data' || !title ? '' : /data engineer|ETL/i.test(title) ? 'de' : /power bi|bi developer/i.test(title) ? 'bi' :
+    /sql|data analyst/i.test(title) ? 'sql' : '';
+  return track ? pool.filter(q=>q.id.startsWith(track+'-')) : pool;
+}
+
+// Every built-in question that suits this setup, in random order, for difficulty that adapts.
+export function spareQuestions({role, title, round, level}) {
+  const pool = rolePool(role, title);
+  const main = pool.length && round !== 'Resume deep-dive' ? pool : questions.filter(q=>q.role === 'generic');
+  const all = [...(round === 'HR' ? [] : main), ...(round === 'HR' || round === 'Mixed' ? questions.filter(q=>q.behavioural) : [])];
+  return pick(all, level, all.length);
+}
+
 function selectBase({role, title, round, level, count}, profile = {}) {
   const hr = questions.filter(q => q.behavioural);
   if (round === 'HR') {
@@ -695,13 +711,7 @@ function selectBase({role, title, round, level, count}, profile = {}) {
 
   const behaviouralCount = round === 'Mixed' ? Math.floor(count * .4) : 0;
   const slots = count - behaviouralCount;
-  let pool = questions.filter(q=>q.role===role && !q.behavioural && role!=='generic');
-  // Preserve focused practice for the original three specialities within the data pack.
-  if (role==='data' && title) {
-    const track = /data engineer|ETL/i.test(title) ? 'de' : /power bi|bi developer/i.test(title) ? 'bi' :
-      /sql|data analyst/i.test(title) ? 'sql' : '';
-    if (track) pool = pool.filter(q=>q.id.startsWith(track+'-'));
-  }
+  const pool = rolePool(role, title);
   const gaps = gapQuestions((profile.gaps ?? []).slice(0,Math.min(2,slots)),level);
   const remaining = slots - gaps.length;
   const tailored = gaps.concat(pool.length
