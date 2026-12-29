@@ -516,9 +516,13 @@ th button {width:100%;justify-content:flex-start;text-align:left;line-height:1.4
 .body-card {margin:14px 0;padding:12px 14px;border:1px solid var(--line);border-radius:12px}
 .body-card h3 {margin:0 0 8px}
 .body-metrics {display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px;padding:0;list-style:none}
-.body-metrics li {font-size:.82rem;padding:3px 10px;border-radius:999px;background:#eef3f7}
+.body-metrics li {font-size:.82rem;padding:3px 10px;border-radius:999px;margin:0;background:var(--tag);color:var(--ink)}
 .body-metrics li.ok {background:#e3f5ee}
 .body-metrics li.bad {background:#fbe9e4}
+@media (prefers-color-scheme:dark) {
+  .body-metrics li.ok {background:#0f3d36}
+  .body-metrics li.bad {background:#4a2018}
+}
 @media (max-width:640px){.call {grid-template-columns:1fr}.video-opt{margin-left:0}}
 /* Interviewer photo chosen in Settings */
 .photo-avatar {position:relative;width:100%;height:100%;overflow:hidden}
