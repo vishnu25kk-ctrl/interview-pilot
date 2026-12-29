@@ -25,6 +25,12 @@ export const duration = minutes => minutes < 60 ? minutes + ' min'
 
 export function setup({level,count,round,video=false,canVideo=true}) {
   return `<form id="setup" class="panel" autocomplete="off">
+    <div class="mode-tabs" role="tablist" aria-label="Input mode">
+      <button type="button" class="mode-tab" role="tab" aria-selected="true" data-mode="resume">${icon('upload')}Upload Resume</button>
+      <button type="button" class="mode-tab" role="tab" aria-selected="false" data-mode="url">${icon('link')}Paste Job Link</button>
+      <button type="button" class="mode-tab" role="tab" aria-selected="false" data-mode="manual">${icon('edit')}Quick Practice</button>
+    </div>
+    <div id="mode-resume" class="mode-content active">
     <div class="intake">
       <div>
         <label id="dropzone" for="resume-file">
@@ -44,8 +50,25 @@ export function setup({level,count,round,video=false,canVideo=true}) {
       </div>
       <div class="job-box">
         <label for="job">Job description or target job title <span class="tag">Optional</span></label>
-        <textarea id="job" name="job" rows="3" spellcheck="false" placeholder="e.g. Product Designer, or paste the job description"></textarea>
+        <textarea id="job" name="job" rows="3" spellcheck="false" placeholder="e.g. Product Designer, or paste a full job description from Indeed, LinkedIn, Naukri…"></textarea>
       </div>
+    </div>
+    </div>
+    <div id="mode-url" class="mode-content">
+      <div class="url-paste-help">
+        <p><strong>How it works:</strong> Copy the job description from any job posting (Indeed, LinkedIn, Naukri, Glassdoor) and paste it below. InterviewPilot AI will generate interview questions tailored to that role.</p>
+      </div>
+      <div style="margin-top:16px">
+        <label for="url-job-text">Paste job posting content</label>
+        <textarea id="url-job-text" rows="8" spellcheck="false" placeholder="Paste the full job description here…&#10;&#10;Copy from: Indeed, LinkedIn, Naukri, Glassdoor, company career pages, or any job site."></textarea>
+      </div>
+      <div style="margin-top:12px">
+        <label for="url-resume-text">Your resume <span class="tag">Optional</span></label>
+        <textarea id="url-resume-text" rows="4" spellcheck="false" placeholder="Paste your resume to get personalised questions matching your experience to the job requirements."></textarea>
+      </div>
+    </div>
+    <div id="mode-manual" class="mode-content">
+      <p class="muted" style="margin-bottom:14px">Jump straight into practice. Choose a role and customise your session below — no resume needed.</p>
     </div>
     <p id="upload-note" class="small muted">${icon('lock')}<span></span></p>
     <p id="file-error" role="alert"></p>

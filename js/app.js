@@ -53,9 +53,43 @@ function page(name, title, subtitle, body, notice = '') {
 
 function home() {
   session = null;
-  page('practice', 'Upload your resume', 'Get interviewed for the job you want.', setup({...defaults, video:canVideo && options.video, canVideo}));
+  const badges = `<div class="hero-badges">
+    <span class="hero-badge">${icon('check')}Resume-based AI questions</span>
+    <span class="hero-badge">${icon('globe')}Any job, any industry</span>
+    <span class="hero-badge">${icon('mic')}Voice & video interview</span>
+    <span class="hero-badge">${icon('sparkle')}AI-powered scoring</span>
+  </div>`;
+  page('practice', 'Practice any interview', 'Upload your resume, paste a job posting, or jump into quick practice.',
+    setup({...defaults, video:canVideo && options.video, canVideo}));
+  // Insert badges after the subtitle
+  const heroWrap = $('h1')?.parentElement;
+  if (heroWrap) heroWrap.insertAdjacentHTML('beforeend', badges);
   if (canVideo && options.video) preloadTracking();
   setupForm = bindSetup($('#setup'),options,start);
+  // Bind mode tabs
+  const tabs = document.querySelectorAll('.mode-tab');
+  tabs.forEach(tab => {
+    tab.addEventListener('click', () => {
+      tabs.forEach(t => t.setAttribute('aria-selected', 'false'));
+      tab.setAttribute('aria-selected', 'true');
+      document.querySelectorAll('.mode-content').forEach(c => c.classList.remove('active'));
+      const target = document.getElementById('mode-' + tab.dataset.mode);
+      if (target) target.classList.add('active');
+      // Sync URL-mode inputs to main resume/job fields
+      if (tab.dataset.mode === 'url') {
+        const urlJobText = $('#url-job-text');
+        const urlResumeText = $('#url-resume-text');
+        if (urlJobText?.value && !$('#job').value) $('#job').value = urlJobText.value;
+        if (urlResumeText?.value && !$('#resume').value) {
+          $('#resume').value = urlResumeText.value;
+          $('#resume-box').hidden = false;
+        }
+      }
+    });
+  });
+  // Sync URL mode inputs to main fields on change
+  document.getElementById('url-job-text')?.addEventListener('input', e => { $('#job').value = e.target.value; $('#job').dispatchEvent(new Event('input', {bubbles:true})); });
+  document.getElementById('url-resume-text')?.addEventListener('input', e => { $('#resume').value = e.target.value; $('#resume-box').hidden = false; $('#resume').dispatchEvent(new Event('input', {bubbles:true})); });
 }
 function historyPage() {
   session = null;

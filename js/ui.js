@@ -26,7 +26,13 @@ const icons = {
   sound:'<path d="M11 4 6 9H2v6h4l5 5zM15 9q3 3 0 6m3-9q6 6 0 12"/>',
   close:'<path d="M6 6l12 12M18 6 6 18"/>',
   download:'<path d="M12 3v12m-5-5 5 5 5-5M4 15v6h16v-6"/>',
-  print:'<path d="M6 8V3h12v5M6 17H2V8h20v9h-4M6 14h12v7H6zM18 11h.1"/>'
+  print:'<path d="M6 8V3h12v5M6 17H2V8h20v9h-4M6 14h12v7H6zM18 11h.1"/>',
+  link:'<path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.8 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.8-1.8"/>',
+  edit:'<path d="M12 20h9M16.5 3.5a2.1 2.1 0 1 1 3 3L7 19l-4 1 1-4Z"/>',
+  check:'<path d="M20 6 9 17l-5-5"/>',
+  sparkle:'<path d="M12 2v4m0 12v4m10-10h-4M6 12H2m15.1-5.1-2.8 2.8M9.7 14.3l-2.8 2.8m0-10.2 2.8 2.8m4.6 4.6 2.8 2.8"/>',
+  brain:'<path d="M12 2a4 4 0 0 0-4 4v1a3 3 0 0 0-3 3v1a4 4 0 0 0 1 7.9A5 5 0 0 0 12 22a5 5 0 0 0 6-3.1A4 4 0 0 0 19 11v-1a3 3 0 0 0-3-3V6a4 4 0 0 0-4-4z"/>',
+  globe:'<circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>'
 };
 export function icon(name) {
   return `<svg aria-hidden="true" class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${icons[name]}</svg>`;
