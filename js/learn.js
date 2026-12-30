@@ -57,7 +57,7 @@ const catalogue = [
     course('Statistics and probability','Khan Academy','https://www.khanacademy.org/math/statistics-probability')]],
   [/^logical reasoning$/, [course('Logic I','MIT OpenCourseWare','https://ocw.mit.edu/courses/24-241-logic-i-fall-2009/')]],
   [/^english (vocabulary|grammar)$/, [
-    course('English grammar lessons','British Council','https://learnenglish.britishcouncil.org/grammar'),
+    course('English grammar lessons','British Council','https://learnenglish.britishcouncil.org/free-resources/grammar'),
     course('English vocabulary lessons','British Council','https://learnenglish.britishcouncil.org/vocabulary')]],
   [/^(data structures and algorithms|dsa|algorithms|data structures)$/, [
     course('Algorithms','Khan Academy','https://www.khanacademy.org/computing/computer-science/algorithms')]],
