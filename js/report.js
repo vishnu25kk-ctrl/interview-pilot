@@ -7,6 +7,7 @@ import {radar} from './charts.js';
 import {escapeHTML as esc, time, icon, dateLabel, downloadMarkdown} from './ui.js';
 import {weakThreshold} from './storage.js';
 import {practicalMarkdown, practicalReview, practicalSummary} from './practical.js';
+import {solutionFor} from '../data/coding.js';
 
 function coaching(results, scores, stats) {
   const fixes = [];
@@ -112,7 +113,11 @@ function breakdown(results) {
       <td><b>${r.score}/10</b><small>${r.skipped ? 'Skipped' : esc(r.mode)}</small></td></tr>
       <tr class="detail" id="detail-${i}" hidden><td colspan="3">
         ${r.answer && !r.question.kind ? `<div class="print-answer"><h3>Your answer</h3><p class="verbatim">${esc(r.answer)}</p></div>` : ''}
-        ${review(r)}</td></tr>`).join('')}</tbody></table></section>`;
+        ${review(r)}
+        ${r.question.kind === 'coding' ? `<div class="print-answer">
+          ${r.answer ? `<h3>Your code</h3><pre>${esc(r.answer)}</pre>` : ''}
+          <h3>Reference solution</h3><pre>${esc(solutionFor(r.question, r.language))}</pre></div>` : ''}
+      </td></tr>`).join('')}</tbody></table></section>`;
 }
 const reportActions = weak => `<div class="actions no-print"><button class="secondary" data-action="download">${icon('download')}Download report</button>
     <button class="secondary" data-action="print">${icon('print')}Print / Save PDF</button>

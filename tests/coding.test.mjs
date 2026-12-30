@@ -4,10 +4,28 @@ import {practicalSummary} from '../js/practical.js';
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
 import {codingProblems, codingSet, snake, starter} from '../data/coding.js';
-import {judge, sameRows, sameValue} from '../js/runner.js';
+import {closeRunner, judge, runTests, sameRows, sameValue} from '../js/runner.js';
 
 const algorithms = codingProblems.filter(p => p.language !== 'sql'), sql = codingProblems.filter(p => p.language === 'sql');
 const check = (p, values) => judge(p, {values}, p.tests).forEach((r, i) => assert.ok(r.pass, `${p.id} test ${i + 1}: ${JSON.stringify(r)}`));
+
+test('overlapping example and full runs each receive their own results', async t => {
+  const original = globalThis.Worker;
+  t.after(() => { closeRunner(); globalThis.Worker = original; });
+  globalThis.Worker = class {
+    constructor() { queueMicrotask(() => this.onmessage({data:{ready:true}})); }
+    postMessage({calls}) {
+      const values = calls.map(([n]) => ({json:JSON.stringify(n*2)}));
+      queueMicrotask(() => this.onmessage({data:{values}}));
+    }
+    terminate() {}
+  };
+  const problem = {fn:'double', visible:1, tests:[[[2],4], [[3],6]]};
+  const run = all => runTests(problem,'def double(n): return n*2','python',all);
+  const [examples, submission] = await Promise.all([run(false),run(true)]);
+  assert.equal(examples.passed,1);
+  assert.equal(submission.passed,2);
+});
 
 test('problems have unique ids, all levels and enough hidden tests', () => {
   assert.equal(new Set(codingProblems.map(p => p.id)).size, codingProblems.length);

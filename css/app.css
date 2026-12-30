@@ -447,6 +447,7 @@ dialog .close:hover {background:var(--tag)}
   .detail>td {padding:10px}
   .detail details {display:none}
   .print-answer {display:block}
+  pre {font-variant-ligatures:none}
   .detail .verbatim {display:block}
   .big-score {font-size:28pt}
   .radar {max-width:255px}

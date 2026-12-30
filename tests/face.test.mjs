@@ -39,6 +39,17 @@ test('interviewer photo storage only returns image data URLs', () => {
   assert.equal(loadFace({getItem() { throw new Error('blocked'); }}), '');
 });
 
+test('a blocked localStorage getter does not break photo controls or Settings', t => {
+  const original = Object.getOwnPropertyDescriptor(globalThis,'localStorage');
+  t.after(() => {
+    if (original) Object.defineProperty(globalThis,'localStorage',original);
+    else delete globalThis.localStorage;
+  });
+  Object.defineProperty(globalThis,'localStorage',{configurable:true,get(){throw Error('blocked');}});
+  assert.doesNotThrow(()=>clearFace());
+  assert.equal(loadFace(),'');
+});
+
 test('photoInterviewer shows a valid photo and falls back to the ZapInterview AI tile otherwise', () => {
   const html = photoInterviewer('data:image/jpeg;base64,AbC+/=');
   assert.match(html, /photo-avatar/);

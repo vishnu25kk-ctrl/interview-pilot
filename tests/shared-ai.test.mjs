@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import worker, {Gate, limits, models} from '../server/worker.js';
-import {GEMINI_MODELS, complete, withShared} from '../js/ai.js';
+import {GEMINI_MODELS, complete, withShared, tailor, setRetryWait, RETRY_WAIT_MS} from '../js/ai.js';
 
 const site = 'https://vishnu25kk-ctrl.github.io';
 function server() {
@@ -71,6 +71,77 @@ test('a failed Google call is not counted and never leaks its message', async t 
   assert.equal(response.status, 502);
   assert.ok(!(await response.text()).includes('secret-key'));
   assert.equal(data.get('total'), 0);
+});
+
+test('an empty provider reply cannot consume a visitor or site credit', async t => {
+  const {call, data} = server();
+  t.mock.method(globalThis, 'fetch', async () => Response.json({candidates:[]}));
+  const response = await call(path, {body:ask('practice')});
+  assert.equal(response.status, 502);
+  assert.equal(data.get('total'), 0);
+  assert.ok([...data].every(([k,v]) => k === 'day' || v === 0));
+});
+
+test('a blocked or empty reply does not submit the same request to every model', async t => {
+  const {call} = server();
+  const wait = RETRY_WAIT_MS;
+  t.after(() => setRetryWait(wait));
+  setRetryWait(1);
+  let attempts = 0;
+  t.mock.method(globalThis, 'fetch', async (url, init) => {
+    if (url.startsWith('https://generativelanguage.googleapis.com/')) {
+      attempts++;
+      return Response.json({promptFeedback:{blockReason:'OTHER'}});
+    }
+    return call(new URL(url).pathname, {body:JSON.parse(init.body)});
+  });
+  await assert.rejects(complete('test', {provider:'shared',key:'shared'}));
+  assert.equal(attempts,1);
+});
+
+test('a late refund after UTC midnight leaves the next day’s successful call counted', async t => {
+  t.mock.timers.enable({apis:['Date'], now:Date.parse('2026-12-30T23:59:59Z')});
+  const {call, data} = server();
+  const started = Promise.withResolvers(), delayed = Promise.withResolvers();
+  let first = true;
+  t.mock.method(globalThis, 'fetch', async () => {
+    if (first) { first = false; started.resolve(); return delayed.promise; }
+    return Response.json({candidates:[{content:{parts:[{text:'ok'}]}}]});
+  });
+  const previous = call(path, {body:ask('yesterday')});
+  await started.promise;
+  t.mock.timers.tick(2000);
+  assert.equal((await call(path, {body:ask('today')})).status, 200);
+  delayed.resolve(new Response(null, {status:503}));
+  assert.equal((await previous).status, 503);
+  assert.equal(data.get('day'), '2026-12-31');
+  assert.equal(data.get('total'), 1);
+});
+
+test('a visitor-wide slowdown stops model retries but a provider-specific 429 still falls back', async t => {
+  const wait = RETRY_WAIT_MS;
+  t.after(() => setRetryWait(wait));
+  setRetryWait(1);
+  const opts = {provider:'shared',key:'shared'};
+  let requests = 0;
+  t.mock.method(globalThis, 'fetch', async () => {
+    requests++;
+    if (requests === 1) return Response.json({error:{status:'UPSTREAM'}}, {status:429});
+    return Response.json({error:{status:'SLOW_DOWN'}}, {status:429});
+  });
+  await assert.rejects(complete('one question',opts), /limit|minute/i);
+  assert.equal(requests,2);
+});
+
+test('a quota response partway through tailoring preserves prior questions and stops requesting batches', async t => {
+  const row = {q:'How do you test?', category:'QA', keyPoints:['plan','test'], modelAnswer:'Use a test plan.', timeSec:60};
+  let requests = 0;
+  t.mock.method(globalThis, 'fetch', async () => ++requests === 1
+    ? Response.json({candidates:[{content:{parts:[{text:JSON.stringify({questions:[row]})}]}}]})
+    : Response.json({error:{status:'DAILY_LIMIT'}}, {status:429}));
+  const result = await tailor({count:2,round:'Technical',level:1},'','',{provider:'shared',key:'shared'});
+  assert.deepEqual(result.map(q=>q.q),[row.q]);
+  assert.equal(requests,2);
 });
 
 test('the app uses the shared AI only without a key, and stops at the daily limit', async t => {

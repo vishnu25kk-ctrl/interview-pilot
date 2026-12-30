@@ -232,7 +232,8 @@ export function bindSetup(form, options, start, draft) {
     questions = paced(practical ? practicalQuestions(config) : selectQuestions(config, profile), config.style);
     form.querySelectorAll('.round-focus').forEach(box=>{ box.hidden = box.dataset.for !== round.value; });
     find('#style-note').textContent = practical ? {Friendly:'25% more time.', Standard:'Standard time.', Tough:'25% less time.'}[config.style] : styleOf(config.style).about;
-    find('#answer-by').innerHTML = practical ? icon('keyboard')+(round.value === 'Coding' ? 'Write and run code' : 'Choose an answer') : icon('mic')+'Answer by speaking';
+    find('#answer-by').innerHTML = practical ? icon('keyboard')+(round.value === 'Coding' ? 'Write and run code' : 'Choose an answer')
+      : options.voice ? icon('mic')+'Answer by speaking' : icon('keyboard')+'Type your answers';
     find('.video-opt').hidden = practical;
     form.querySelectorAll('[data-count]').forEach(chip=>chip.setAttribute('aria-pressed', String(Number(chip.dataset.count) === config.count)));
     const note = find('#count-note');
@@ -348,11 +349,18 @@ export function bindSetup(form, options, start, draft) {
   }
 
   function updateOptions(next) {
+    const video = find('#video-mode');
+    video.checked = !video.disabled && next.video;
     find('#upload-note span').textContent = next.provider === 'shared'
       ? 'Free AI is on. Your resume, job text and answers are sent to Google Gemini for questions and scoring, and Google may use them to improve its products. Remove personal details first, or turn free AI off in Settings.'
       : next.key ? 'Your resume stays in this browser except when sent to ' + (next.provider==='gemini' ? 'Gemini' : 'OpenAI') + ' for AI analysis and questions. Remove personal details before uploading. Resume text is never saved in history.'
       : 'Your resume stays in this browser unless you enable an AI provider in Settings. Resume text is never saved in history.';
-    if (profile && next.key === options.key && next.provider === options.provider) return;
+    if (profile && next.key === options.key && next.provider === options.provider) {
+      const changedVoice = options.voice !== next.voice;
+      options = next;
+      if (changedVoice) refresh();
+      return;
+    }
     // A restored draft is analysed again only when the interview starts.
     const first = !profile;
     options = next;
@@ -457,14 +465,15 @@ export function bindSetup(form, options, start, draft) {
     if (next === mode) return;
     // Quick practice needs no resume, so set it aside and bring it back with the other tabs.
     if (next === 'manual') {
-      stash = {resume:resume.value, job:job.value};
+      stash = {resume:resume.value, job:job.value, sampleJob};
       put(resume,'');
       put(job,'');
     } else if (stash) {
-      const {resume:text, job:posting} = stash;
+      const {resume:text, job:posting, sampleJob:wasSample} = stash;
       stash = null;
       put(resume,text);
       put(job,posting);
+      sampleJob = wasSample;
     }
     mode = next;
     urlJob.value = job.value;
@@ -488,9 +497,10 @@ export function bindSetup(form, options, start, draft) {
   }
   updateOptions(options);
   if (draft) showMode(draft.mode);
-  const takeDraft = ()=>({...Object.fromEntries(kept.map(name=>[name,form.elements[name].value])), ...stash,
-    title:title.value, adaptive:form.elements.adaptive.checked, editedTitle, editedLevel, editedCount, editedFocus, sampleJob, mode});
-  return {updateOptions,draft:takeDraft,dispose:()=>{ request?.abort(); plan?.controller.abort(); }};
+  const takeDraft = ()=>({...Object.fromEntries(kept.map(name=>[name,form.elements[name].value])),
+    title:title.value, adaptive:form.elements.adaptive.checked, editedTitle, editedLevel, editedCount, editedFocus, sampleJob, mode, ...stash});
+  const hasInput = ()=>Boolean(upload || hasText() || stash?.resume || stash?.job || company.value.trim() || editedTitle);
+  return {updateOptions,hasInput,draft:takeDraft,dispose:()=>{ request?.abort(); plan?.controller.abort(); }};
 }
 
 export function progress(full = true) {

@@ -47,8 +47,15 @@ export async function complete(prompt, {json = false, provider, key, signal, lim
   signal?.addEventListener('abort', abort, {once:true});
   try {
     const response = await fetch(endpoint, {method:'POST', headers, body:JSON.stringify(body), signal:controller.signal});
-    if (shared && response.status === 429 && (await response.clone().json().catch(()=>null))?.error?.status === 'DAILY_LIMIT')
-      throw Object.assign(Error("Today's free AI limit was reached. Add your own free Gemini key in Settings, or continue offline."), {limit:true});
+    if (shared && (response.status === 429 || response.status === 502)) {
+      const reason = (await response.json().catch(()=>null))?.error?.status;
+      if (reason === 'DAILY_LIMIT')
+        throw Object.assign(Error("Today's free AI limit was reached. Add your own free Gemini key in Settings, or continue offline."), {limit:true});
+      if (reason === 'SLOW_DOWN')
+        throw Object.assign(Error('The free AI is busy. Please wait a minute before trying again.'), {stopBatch:true});
+      if (reason === 'EMPTY_RESPONSE')
+        throw Object.assign(Error('The AI returned an empty response.'), {stopBatch:true});
+    }
     if (shared && response.status === 502) throw Object.assign(Error('The free AI is unavailable right now.'), {retryNext:true});
     if (!shared && [400,401,403].includes(response.status)) throw Error('Check your API key and provider in Settings.');
     if (response.status === 429) throw Object.assign(Error('The AI rate limit or quota was reached. Try again later.'), {retryNext:gemini});
@@ -164,7 +171,7 @@ export async function tailor(config, resume, job, options) {
       batch = await tailorBatch({...config, count:size}, resume, job, options, all.map(q => q.q));
     } catch (err) {
       if (options?.signal?.aborted || !all.length) throw err;
-      if (++failures > 2) break;
+      if (err.limit || err.stopBatch || ++failures > 2) break;
       continue;
     }
     const fresh = batch.filter(q => !seen.has(q.q.toLowerCase()) && seen.add(q.q.toLowerCase()));

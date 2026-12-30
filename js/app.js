@@ -63,10 +63,20 @@ function page(name, title, subtitle, body, notice = '') {
 
 // Switch the free shared AI on once its server answers. Never mid-interview, and never for a resume
 // that was added before the page said it would be sent.
-async function findShared() {
+async function findShared(optedIn = false) {
   if (shared || !saved.free || saved.key) return;
-  shared = await sharedReady();
-  if (!shared || busy() || $('#resume')?.value.trim()) return;
+  const prefsAtStart = saved;
+  if (!await sharedReady() || saved !== prefsAtStart || shared || busy()) return;
+  // Check the file being read as well as the text fields. Keep this choice across navigation.
+  const hasInput = setupForm ? setupForm.hasInput() : draft?.resume || draft?.job || draft?.company || draft?.editedTitle;
+  if (!optedIn && hasInput) {
+    saved = {...saved, free:false};
+    if (settings.open) prefs.free.checked = false;
+    options = saved;
+    setupForm?.updateOptions(options);
+    return;
+  }
+  shared = true;
   options = withShared(saved,shared);
   header();
   setupForm?.updateOptions(options);
@@ -169,8 +179,10 @@ $('#prefs').addEventListener('submit', event => {
   event.preventDefault();
   const updated = {provider:prefs.provider.value, key:prefs.key.value.trim(), free:prefs.free.checked, read:prefs.read.checked,
     voice:prefs.voice.checked, pause:Number(prefs.pause.value), handsFree:prefs.handsFree.checked, followUp:prefs.followUp.checked, video:prefs.video.checked, language:prefs.language.value};
+  const optedIn = updated.free && !updated.key && (!saved.free || Boolean(saved.key));
+  let persistent = true;
   try { saveSettings(updated); }
-  catch { $('#settings-error').textContent = 'Browser storage is unavailable. Enable it to save settings.'; return; }
+  catch { persistent = false; }
   saved = updated;
   options = withShared(saved,shared);
   setVideoLanguage(options.language);
@@ -178,8 +190,14 @@ $('#prefs').addEventListener('submit', event => {
   if (session) { session.offline = false; session.misses = 0; }
   header();
   setupForm?.updateOptions(options);
-  announce('Settings saved. ' + (options.key?'AI':'Offline') + ' scoring.');
-  findShared();
+  const message = persistent ? 'Settings saved.' : 'Browser storage is unavailable. These settings apply only until you reload.';
+  if (!persistent) {
+    const notice = main.querySelector('.notice');
+    notice.textContent = message;
+    notice.hidden = false;
+  }
+  announce(message + ' ' + (options.key?'AI':'Offline') + ' scoring.');
+  findShared(optedIn);
 });
 
 function confirmAction(title, body, label, action) {
@@ -261,13 +279,15 @@ async function startVideo(current) {
 function fallback(error) {
   if (error.limit) { shared = false; options = withShared(saved,shared); }
   session.offline = true;
-  session.notice = error.message + ' Switched to offline scoring for this interview.';
+  session.offlineReason = error.message + ' Switched to offline scoring for this interview.';
+  session.notice = session.offlineReason;
 }
 // One busy moment should not end AI scoring. Stop only for a bad key or two failures in a row.
 function missed(error) {
   session.misses = (session.misses ?? 0) + 1;
   if (session.misses > 1 || error.limit || /API key/.test(error.message)) return fallback(error);
-  session.notice = error.message + ' This answer was scored offline. AI scoring will be tried again on your next answer.';
+  const more = session.index + 1 < session.questions.length && !$('#finish-after')?.checked;
+  session.notice = error.message + ' This answer was scored offline.' + (more ? ' AI scoring will be tried again on your next answer.' : '');
 }
 function requestOptions() {
   pending = new AbortController();
@@ -362,22 +382,22 @@ function ready() {
   }
   page('ready','Ready to start?',summary,
     `<section class="panel ready-panel">
-      <div id="mic-check" class="mic-check" data-state="waiting">
+      ${session.voice ? `<div id="mic-check" class="mic-check" data-state="waiting">
         <span class="mic-badge">${icon('mic')}</span>
         <div><h2>Microphone check</h2><p id="mic-status" role="status"></p>
         <div class="level" aria-hidden="true"><i id="mic-level"></i></div>
         <button type="button" class="secondary" id="mic-again" data-action="check-mic" hidden>Check again</button></div>
-      </div>
+      </div>` : '<p>You can type your answers. The microphone is off.</p>'}
       <div class="switches">
         ${toggle('ready-read',session.read,canSpeak,'Interviewer speaks','Each question is read aloud.')}
-        ${toggle('ready-hands',session.handsFree,canListen,'Hands-free','Your answer is submitted after '+options.pause+' seconds of silence.')}
+        ${session.voice ? toggle('ready-hands',session.handsFree,canListen,'Hands-free','Your answer is submitted after '+options.pause+' seconds of silence.') : ''}
         ${toggle('ready-video',session.video,canVideo,'Camera','See yourself and get body-language feedback. Video stays on this device.')}
       </div>
-      <div class="actions"><button class="link" data-action="start-typing">Type my answers instead</button>
-      <button class="primary" data-action="start-voice">Start interview ${icon('arrow')}</button></div>
+      <div class="actions">${session.voice ? '<button class="link" data-action="start-typing">Type my answers instead</button>' : ''}
+      <button class="primary" data-action="${session.voice ? 'start-voice' : 'start-typing'}">Start interview ${icon('arrow')}</button></div>
     </section>`, session.notice);
   session.notice = '';
-  checkMic();
+  if (session.voice) checkMic();
 }
 
 function interviewerTile() {
@@ -415,14 +435,14 @@ function questionPanel(question) {
     <div class="row question-meta"><span>${esc(question.category)}${question.repeat ? ' · Practice again' : ''} ${difficultyTag(question)}</span>
       <span class="timer" role="timer">${icon('clock')}<span id="remaining">${time(question.timeSec)}</span></span></div>
     <progress max="${question.timeSec}" value="${question.timeSec}" aria-label="Time remaining"></progress>
-    ${session.video ? `<div class="call">
+    <div class="call" ${session.video ? '' : 'hidden'}>
       ${interviewerTile()}
       <figure class="tile you-tile"><video id="cam" autoplay muted playsinline aria-label="Your camera"></video>
         <figcaption>You</figcaption>
         <div id="cam-live" class="cam-live" aria-hidden="true"><span data-k="eye">Eye contact</span><span data-k="centre">Centred</span><span data-k="light">Lighting</span></div>
       </figure>
       <p id="cam-status" class="muted small cam-status" role="status">Starting camera…</p>
-    </div>` : ''}
+    </div>
     ${turn.lead ? `<p class="lead muted">${esc(turn.lead)}</p>` : ''}
     <h2 id="prompt" class="prompt">${esc(question.q)}</h2>
     ${question.behavioural ? starHelper() : ''}
@@ -538,12 +558,13 @@ function readQuestion(current) {
   // The opening remark is said once. Repeat reads the question only.
   const text = [current.lead,current.question.q].filter(Boolean).join(' ');
   current.lead = '';
-  current.stopReading = speak(text, notice => {
+  // A missing local voice can complete synchronously, before speak returns its stop function.
+  current.stopReading = speak(text, notice => queueMicrotask(() => {
     current.stopReading = null;
     if (turn !== current || current.submitted) return;
     if (notice) $('#mic-notice').textContent = notice;
     if (!current.mic) beginAnswer(current);
-  }, current.question.personal || current.question.generated, styleOf(session.style));
+  }), current.question.personal || current.question.generated, styleOf(session.style));
 }
 function repeatQuestion() {
   const current = turn;
@@ -758,9 +779,9 @@ function advance(followUp = false) {
     playback?.dispose();
     closeRunner();
     session.date = Date.now();
-    let notice = '';
+    let notice = session.offlineReason || session.notice;
     try { saveSession(session); }
-    catch { notice = 'History could not be saved. Download your report to keep a copy.'; }
+    catch { notice = [notice,'History could not be saved. Download your report to keep a copy.'].filter(Boolean).join(' '); }
     page('report-page','Interview report', session.role+' · '+session.round, report(session),notice);
   }
 }
@@ -788,9 +809,11 @@ function toggleCamera() {
   if (!session.video) closeCamera();
   const button = $('[data-action="camera"] span');
   button.textContent = session.video ? 'Camera off' : 'Camera on';
-  $('.call')?.classList.toggle('no-cam',!session.video);
-  if (session.video && $('#cam')) startVideo(turn);
-  else $('#mic-notice').textContent = session.video ? 'The camera starts with the next question.' : 'Camera is off.';
+  $('.call').hidden = !session.video;
+  if (session.video) {
+    $('#cam-status').textContent = 'Starting camera…';
+    startVideo(turn);
+  } else announce('Camera is off.');
 }
 
 const actions = {

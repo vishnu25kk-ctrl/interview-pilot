@@ -64,6 +64,7 @@ onmessage = async ({data:{code, solution, sets}}) => {
 const names = {javascript:'JavaScript', python:'Python', sql:'SQL'};
 const limits = {javascript:4000, python:10000, sql:6000};
 const workers = {};
+let queues = new Map();
 
 function engine(language) {
   if (workers[language]) return workers[language];
@@ -81,7 +82,10 @@ function engine(language) {
 }
 // Python takes a few seconds to download, so start as soon as it is chosen.
 export const warmUp = language => engine(language).ready;
-export function closeRunner() { Object.values(workers).forEach(entry => entry.stop()); }
+export function closeRunner() {
+  queues = new Map();
+  Object.values(workers).forEach(entry => entry.stop());
+}
 
 // Compare results by value. Object keys, and lists marked anyOrder, may come in any order.
 const tidy = (v, any) => Array.isArray(v) ? (list => any ? list.sort((a, b) => JSON.stringify(a) < JSON.stringify(b) ? -1 : 1) : list)(v.map(x => tidy(x, any)))
@@ -106,8 +110,20 @@ export function judge(problem, reply, tests) {
   });
 }
 
-// all=false checks only the examples on screen. Rejects only if the engine cannot be downloaded.
-export async function runTests(problem, code, language, all = true) {
+// Each engine has one message handler. Queue submissions behind any examples already running.
+export function runTests(problem, code, language, all = true) {
+  const queue = queues;
+  const previous = queue.get(language) ?? Promise.resolve();
+  const result = previous.then(() => {
+    if (queue !== queues) throw Error('This round has ended.');
+    return runOnce(problem, code, language, all);
+  });
+  // A failed download must not prevent a new attempt.
+  queue.set(language, result.then(() => {}, () => {}));
+  return result;
+}
+
+async function runOnce(problem, code, language, all) {
   const list = problem.tests ?? problem.data, tests = all ? list : list.slice(0, problem.visible);
   const entry = engine(language);
   await entry.ready;

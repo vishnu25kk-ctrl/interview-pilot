@@ -57,11 +57,14 @@ export class Gate {
       await this.storage.put('day', day);
       this.recent.clear();
     }
-    return {total:await this.storage.get('total') ?? 0, mine:await this.storage.get(visitor) ?? 0};
+    return {day, total:await this.storage.get('total') ?? 0, mine:await this.storage.get(visitor) ?? 0};
   }
-  async add(visitor, n) {
-    const {total, mine} = await this.count(visitor);
+  async add(visitor, n, chargedDay) {
+    const {day, total, mine} = await this.count(visitor);
+    // A request can finish after the daily counters have already rolled over.
+    if (chargedDay && chargedDay !== day) return;
     await this.storage.put({total:Math.max(0, total + n), [visitor]:Math.max(0, mine + n)});
+    return day;
   }
 
   async fetch(request) {
@@ -74,21 +77,20 @@ export class Gate {
     if (recent.length >= limits.visitorMinute) return Response.json(problem(429, 'SLOW_DOWN'), {status:429});
     this.recent.set(visitor, [...recent, now]);
     // Count first so parallel requests cannot slip past the limit; give it back if Google fails.
-    await this.add(visitor, 1);
+    const chargedDay = await this.add(visitor, 1);
+    let status = 503, reason = 'UPSTREAM';
     try {
       const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
         method:'POST', headers:{'Content-Type':'application/json', 'x-goog-api-key':this.env.GEMINI_KEY}, signal:AbortSignal.timeout(40_000),
         body:JSON.stringify({contents:[{parts:[{text:prompt}]}], generationConfig:{maxOutputTokens:16_384, ...(json && {responseMimeType:'application/json'})}})});
       if (response.ok) {
         const text = (await response.json()).candidates?.[0]?.content?.parts?.map(p => p.text ?? '').join('') ?? '';
-        return Response.json({candidates:[{content:{parts:[{text}]}}]});
-      }
-      await this.add(visitor, -1);
-      const status = [404, 429, 503].includes(response.status) ? response.status : 502;
-      return Response.json(problem(status, 'UPSTREAM'), {status});
-    } catch {
-      await this.add(visitor, -1);
-      return Response.json(problem(503, 'UPSTREAM'), {status:503});
-    }
+        if (text.trim()) return Response.json({candidates:[{content:{parts:[{text}]}}]});
+        status = 502;
+        reason = 'EMPTY_RESPONSE';
+      } else status = [404, 429, 503].includes(response.status) ? response.status : 502;
+    } catch { /* Network failure or unreadable reply. Refund once below. */ }
+    await this.add(visitor, -1, chargedDay);
+    return Response.json(problem(status, reason), {status});
   }
 }
