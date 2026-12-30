@@ -81,7 +81,7 @@ export async function complete(prompt, {json = false, provider, key, signal, lim
 export const ANSWER_LIMIT_MS = 10000, QUESTIONS_LIMIT_MS = 25000;
 export let RETRY_WAIT_MS = 2500;
 export const setRetryWait = ms => { RETRY_WAIT_MS = ms; };
-export const GEMINI_MODELS = ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-flash-lite-latest', 'gemini-flash-latest'];
+export const GEMINI_MODELS = ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-flash-lite-latest'];
 export const geminiEndpoint = (model, base = 'https://generativelanguage.googleapis.com/v1beta') => `${base}/models/${model}:generateContent`;
 
 // The address of the shared AI in server/. Leave it empty to run without one.
@@ -97,6 +97,12 @@ export async function sharedReady() {
 export const withShared = (saved, ready) => ready && saved.free && !saved.key ? {...saved, provider:'shared', key:'shared'} : saved;
 
 const valid = (v, max = 3000) => typeof v === 'string' && v.trim().length > 0 && v.length <= max;
+// One bad reply should not end AI for the round. Stop only for a bad key, the daily limit or two failures in a row.
+export const noRetry = error => Boolean(error?.limit) || /API key/.test(error?.message);
+export function endsAI(session, error) {
+  session.misses = (session.misses ?? 0) + 1;
+  return session.misses > 1 || noRetry(error);
+}
 function invalid() { throw Error('The AI returned an unusable response.'); }
 
 export function validateQuestions(data, count, config) {
@@ -149,12 +155,13 @@ Data: ${JSON.stringify({resume,job})}`;
     && !isRoleHeading(header) && job.trim().toLowerCase() !== header.toLowerCase();
   const privateText = text=>/[@\n\r]|https?:|\d[\d ()+-]{6,}\d/i.test(text) ||
     (possibleName && text.toLowerCase().includes(header.toLowerCase()));
-  const list = (value,max) => Array.isArray(value) && value.every(v=>valid(v,max) && !privateText(v));
+  // Drop an unusable skill or highlight and keep the rest of the profile.
+  const list = (value,max) => value.filter(v=>valid(v,max) && !privateText(v));
   if (!valid(data?.targetRole,80) || privateText(data.targetRole)
       || typeof data.seniority !== 'string' || typeof data.industry !== 'string'
-      || !list(data.skills,60) || !list(data.highlights,250)) invalid();
+      || !Array.isArray(data.skills) || !Array.isArray(data.highlights)) invalid();
   return {targetRole:data.targetRole.trim(), seniority:data.seniority, industry:data.industry,
-    skills:data.skills.slice(0,8), highlights:data.highlights.slice(0,5)};
+    skills:list(data.skills,60).slice(0,8), highlights:list(data.highlights,250).slice(0,5)};
 }
 
 // If the AI returned fewer questions than requested, built-in ones fill the gap.

@@ -2,7 +2,7 @@
 // prompt at a time, and limits use so that one visitor cannot spend everyone's free quota.
 // Prompts and answers are never stored or logged. Only daily counts are kept.
 export const limits = {visitorDay:80, siteDay:1000, visitorMinute:25, promptChars:150_000};
-export const models = ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-flash-lite-latest', 'gemini-flash-latest'];
+export const models = ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-flash-lite-latest'];
 const origins = ['https://vishnu25kk-ctrl.github.io', 'http://localhost:8000'];
 // Google allows its unpaid Gemini service to be offered only outside the EEA, Switzerland and the UK.
 const paidOnly = new Set('AT BE BG HR CY CZ DK EE FI FR DE GR HU IE IT LV LT LU MT NL PL PT RO SK SI ES SE IS LI NO CH GB'.split(' '));

@@ -4,7 +4,7 @@ import {loadProgress, practiceLine} from './storage.js';
 import {readResume} from './resume.js';
 import {localProfile, levelFor, packFor, packs} from './roles.js';
 import {jobMatch} from './match.js';
-import {detectProfile, tailor, topUp} from './ai.js';
+import {detectProfile, noRetry, tailor, topUp} from './ai.js';
 import {pitch, improvePitch, interviewerQuestions, studySheet, studyMarkdown} from './prep.js';
 import {selectQuestions, uniqueCount} from '../data/questions.js';
 import {aptitudeFocus} from '../data/aptitude.js';
@@ -163,7 +163,7 @@ export function bindSetup(form, options, start, draft) {
   function prepareKit() {
     const controller = new AbortController();
     const current = plan = {controller, questions, failure};
-    const ai = options.key && !failure && !isPractical(config.round);
+    const ai = options.key && !noRetry(failure) && !isPractical(config.round);
     kit.innerHTML = `<div class="row"><h2 id="kit-title" tabindex="-1">Prep kit · ${esc(config.title)}</h2>
       <button class="link no-print" id="close-kit">Close</button></div>
       <section><h3>Tell me about yourself</h3>
@@ -195,6 +195,7 @@ export function bindSetup(form, options, start, draft) {
     };
     current.ready = tailor(config,resume.value.trim(),job.value.trim(),opts).then(list=>{
       if (!opts.signal.aborted) current.questions = topUp(paced(list,config.style),questions,config.count);
+      if (!opts.signal.aborted) current.failure = null;
     }).catch(err=>{
       if (opts.signal.aborted) return;
       current.failure = err;
@@ -292,7 +293,7 @@ export function bindSetup(form, options, start, draft) {
     }).catch(err=>{
       if (signal.aborted) return;
       failure = err;
-      status.textContent = err.message + ' Using local detection and offline practice.';
+      status.textContent = err.message + ' Using local detection.';
     }).finally(()=>{ if (!signal.aborted) local.hidden = true; });
     return analysing;
   }
@@ -457,7 +458,7 @@ export function bindSetup(form, options, start, draft) {
     const current = plan;
     await current?.ready;
     if (!form.isConnected || current !== plan || upload) return;
-    start(config,current?.questions ?? questions,resume.value.trim(),job.value.trim(),current?.failure ?? failure,Boolean(current));
+    start(config,current?.questions ?? questions,resume.value.trim(),job.value.trim(),current ? current.failure : failure,Boolean(current));
   };
   const urlJob = find('#url-job-text'), urlResume = find('#url-resume-text');
   const put = (field, value) => { field.value = value; field.dispatchEvent(new Event('input',{bubbles:true})); };

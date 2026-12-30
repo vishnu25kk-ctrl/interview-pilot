@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { complete, GEMINI_MODELS } from '../js/ai.js';
+import { complete, endsAI, GEMINI_MODELS } from '../js/ai.js';
 
 test('Gemini falls back to the next model when one is retired or overloaded', async t => {
   const seen = [];
@@ -14,6 +14,14 @@ test('Gemini falls back to the next model when one is retired or overloaded', as
   assert.equal(out, 'OK');
   assert.equal(seen.length, 3);
   GEMINI_MODELS.slice(0, 3).forEach((m, i) => assert.match(seen[i], new RegExp(m.replaceAll('.', '\\.') + ':generateContent$')));
+});
+
+test('one unusable reply keeps AI on, but two in a row, a bad key or the daily limit end it', () => {
+  const bad = Error('The AI returned an unusable response.'), session = {misses:0};
+  assert.equal(endsAI(session,bad), false);
+  assert.equal(endsAI(session,bad), true);
+  assert.equal(endsAI({},Error('Check your API key and provider in Settings.')), true);
+  assert.equal(endsAI({},Object.assign(Error('Limit'),{limit:true})), true);
 });
 
 test('a bad key stops immediately instead of trying every model', async t => {

@@ -1,4 +1,4 @@
-import {assess, sharedReady, tailor, topUp, withShared} from './ai.js';
+import {assess, endsAI, sharedReady, tailor, topUp, withShared} from './ai.js';
 import {answerMethod, attemptLabel, bestAttempt, canFollowUpOffline, countWords, delivery, offlineFollowUp, offlineScore} from './scoring.js';
 import {answerAudio, canListen, canSpeak, languages, listen, meter, speak} from './speech.js';
 import {loadSettings, saveSettings, loadProgress, saveSession, clearProgress, pauses, weakThreshold} from './storage.js';
@@ -282,10 +282,8 @@ function fallback(error) {
   session.offlineReason = error.message + ' Switched to offline scoring for this interview.';
   session.notice = session.offlineReason;
 }
-// One busy moment should not end AI scoring. Stop only for a bad key or two failures in a row.
 function missed(error) {
-  session.misses = (session.misses ?? 0) + 1;
-  if (session.misses > 1 || error.limit || /API key/.test(error.message)) return fallback(error);
+  if (endsAI(session,error)) return fallback(error);
   const more = session.index + 1 < session.questions.length && !$('#finish-after')?.checked;
   session.notice = error.message + ' This answer was scored offline.' + (more ? ' AI scoring will be tried again on your next answer.' : '');
 }
@@ -298,8 +296,12 @@ async function start(config, questions, resume, job, failure, prepared) {
   defaults = {level:config.level, count:config.count, round:config.round, feedback:config.feedback, style:config.style, adaptive:config.adaptive};
   begin(questions,config.company ? config.title+' at '+config.company : config.title,config.round,config.feedback,config);
   const practical = isPractical(config.round);
-  if (failure && !practical) fallback(failure);
-  else if (options.key && !prepared && !practical) {
+  const builtIn = err => {
+    if (endsAI(session,err)) fallback(err);
+    else session.notice = err.message + ' Using built-in questions. AI scoring will still be tried.';
+  };
+  if (failure && !practical) builtIn(failure);
+  if (options.key && !session.offline && !prepared && !practical) {
     page('loading','Preparing your interview',config.title,
       `<div class="panel empty"><p role="status" id="loading-status">Creating ${config.count} questions for your role and round…</p><button class="secondary" data-action="offline">Use built-in questions now</button></div>`);
     const request = requestOptions();
@@ -308,10 +310,12 @@ async function start(config, questions, resume, job, failure, prepared) {
       const tailored = await tailor(config, resume, job, {...request,
         onProgress:(done,total)=>{ if (status && total > 20) status.textContent = `Creating questions… ${done} of ${total}`; }});
       if (request.signal.aborted) return;
+      session.misses = 0;
+      session.notice = '';
       session.questions = topUp(paced(tailored,config.style),questions,config.count);
     } catch (err) {
       if (request.signal.aborted) return;
-      fallback(err);
+      builtIn(err);
     }
     pending = null;
   }

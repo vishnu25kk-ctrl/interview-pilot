@@ -101,7 +101,7 @@ The data pack retains the original 48 specialist questions. Set a more specific 
 
 The badge changes to **AI scoring** when AI is available. The app makes one structured profile request for the current resume and optional job, then a separate request at interview start for the selected number of questions. Changing the source text can trigger a new analysis. Changing the role, round or question count reuses the profile. A manual role selection takes priority over the AI suggestion.
 
-If an assessment fails, the app scores that answer locally. A rejected key, a daily limit or two consecutive failures switch the rest of the round to offline scoring. The report explains the switch. If question generation fails, built-in questions fill the gaps.
+If an assessment fails, the app scores that answer locally. A rejected key, a daily limit or two consecutive failures switch the rest of the round to offline scoring. The report explains the switch. If the resume check fails, the app detects the role locally and still tries AI for questions and scoring. If question generation fails, built-in questions fill the gaps and AI scoring is still tried.
 
 For offline scoring, open **Settings**, select **Clear key**, uncheck **Use the free shared AI when I have no key** and save. Confirm the **Offline scoring** badge before uploading. If a shared AI availability check finishes after you start adding a resume or job description, that draft stays offline until you opt in. Turning off **Answer by speaking** skips the microphone check. If browser storage is blocked, settings apply until you reload.
 

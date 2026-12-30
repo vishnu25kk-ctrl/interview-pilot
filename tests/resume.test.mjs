@@ -158,6 +158,16 @@ test('AI cannot use the candidate name or a contact line as a detected title', a
   }
 });
 
+test('one unusable skill or highlight is dropped without losing the AI profile', async t => {
+  t.mock.method(globalThis,'fetch',async ()=>Response.json({choices:[{message:{content:JSON.stringify({
+    targetRole:'Registered Nurse',seniority:'Mid-level',industry:'Health',
+    skills:['Triage','x'.repeat(61),'mira@example.com','Mira Vale'],highlights:['y'.repeat(251),'Led a ward audit']
+  })}}]}));
+  const profile = await ai.detectProfile(fixture,'',{provider:'openai',key:'test'});
+  assert.deepEqual(profile.skills,['Triage']);
+  assert.deepEqual(profile.highlights,['Led a ward audit']);
+});
+
 test('AI recognises a job heading outside the packs but rejects echoed Markdown names', async t => {
   let targetRole = 'Pastry Chef';
   t.mock.method(globalThis,'fetch',async ()=>Response.json({choices:[{message:{content:JSON.stringify({
