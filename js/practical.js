@@ -9,11 +9,12 @@ let preferred = 'javascript';
 const value = v => v === undefined ? 'nothing' : JSON.stringify(v);
 const call = (q, args, language) => q.params.map((p, i) => `${language === 'python' ? snake(p) : p} = ${value(args[i])}`).join(', ');
 
-export function practicalPanel(q, tag) {
+export function practicalPanel(q, tag, finish = '') {
   const head = `<div class="row question-meta"><span>${esc(q.category)}${q.topic ? ' · ' + esc(q.topic) : ''}${q.repeat ? ' · Practice again' : ''} ${tag}</span>
       <span class="timer" role="timer">${icon('clock')}<span id="remaining">${time(q.timeSec)}</span></span></div>
     <progress max="${q.timeSec}" value="${q.timeSec}" aria-label="Time remaining"></progress>`;
   const foot = extra => `<p class="small notice-line" id="mic-notice" role="status"></p>
+    ${finish}
     <div class="actions practical-actions"><button class="secondary" data-action="skip">Skip</button>${extra}
       <button class="primary" data-action="submit">Submit ${q.kind === 'coding' ? 'code' : 'answer'} ${icon('arrow')}</button></div>`;
   if (q.kind === 'aptitude') return `<section class="panel interview-panel">${head}

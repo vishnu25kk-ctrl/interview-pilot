@@ -1,4 +1,6 @@
 import test from 'node:test';
+import {finishAfterCurrent} from '../js/rounds.js';
+import {practicalSummary} from '../js/practical.js';
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
 import {codingProblems, codingSet, snake, starter} from '../data/coding.js';
@@ -51,4 +53,17 @@ test('the coding focus chooses the right problems, closest level first', () => {
   assert.ok(codingSet({level:1, count:3, focus:'SQL'}).every(p => p.language === 'sql' && p.difficulty === 1));
   assert.ok(codingSet({level:3, count:4, focus:'Algorithms'}).every(p => p.language !== 'sql' && p.difficulty === 3));
   assert.equal(codingSet({level:2, count:999, focus:'Both'}).length, codingProblems.length);
+});
+
+test('partial coding round credits only passing tests on the submitted problem', () => {
+  const questions = algorithms.slice(0,3);
+  const question = questions[0];
+  const values = question.tests.map(([,expected],i)=>i ? {missing:true} : {json:JSON.stringify(expected)});
+  const passed = judge(question,{values},question.tests).filter(r=>r.pass).length;
+  assert.equal(passed, 1);
+  const score = Math.round(100 * passed / values.length) / 10;
+  const session = {questions, index:0, results:[{question,score,delivery:{seconds:30,limit:60}}]};
+  finishAfterCurrent(session);
+  assert.equal(session.questions.length, 1);
+  assert.equal(practicalSummary(session.results).score, score);
 });

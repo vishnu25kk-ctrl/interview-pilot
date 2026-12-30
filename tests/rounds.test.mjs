@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {adapt, nextLevel, opening, paced, practicalQuestions, spares, styles} from '../js/rounds.js';
+import {adapt, canFinishEarly, finishAfterCurrent, nextLevel, opening, paced, practicalQuestions, spares, styles} from '../js/rounds.js';
 import {selectQuestions, questions} from '../data/questions.js';
-import {offlineFollowUp, offlineScore} from '../js/scoring.js';
+import {canFollowUpOffline, offlineFollowUp, offlineScore} from '../js/scoring.js';
 import {tailor} from '../js/ai.js';
 import {markdown, report} from '../js/report.js';
 
@@ -85,4 +85,32 @@ test('practical reports count right answers and escape code', () => {
   const html = report(session);
   assert.ok(html.includes('0 of 1') && html.includes('Tough interviewer') && !/<img|<b>\s*<\/pre|<i>/.test(html));
   assert.ok(markdown(session).includes('### Reference solution'));
+});
+
+test('the last offline question only offers early completion when it can be probed', () => {
+  const session = {feedback:'end', questions:[questions[0]], index:0};
+  const eligible = (question, language) => canFinishEarly(session, canFollowUpOffline(question, language));
+  assert.ok(eligible(questions[0], 'en-IN'));
+  assert.equal(eligible(questions[0], 'hi-IN'), false);
+  assert.equal(eligible({...questions[0], repeat:true}, 'en-IN'), false);
+});
+
+test('early completion requires deferred feedback and another possible question', () => {
+  const session = {feedback:'end', questions:[1,2], index:0};
+  assert.ok(canFinishEarly(session, false));
+  session.index = 1;
+  assert.equal(canFinishEarly(session, false), false);
+  assert.ok(canFinishEarly(session, true));
+  session.feedback = 'each';
+  assert.equal(canFinishEarly(session, true), false);
+});
+
+test('finishing at the first, middle or last question keeps results in order', () => {
+  for (const index of [0,2,4]) {
+    const questions = [1,2,3,4,5], results = questions.slice(0,index+1);
+    const session = {questions:[...questions], results:[...results], index};
+    finishAfterCurrent(session);
+    assert.deepEqual(session.questions, results);
+    assert.deepEqual(session.results, results);
+  }
 });

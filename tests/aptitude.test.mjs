@@ -1,4 +1,6 @@
 import test from 'node:test';
+import {finishAfterCurrent} from '../js/rounds.js';
+import {practicalSummary} from '../js/practical.js';
 import assert from 'node:assert/strict';
 import {aptitudeSet} from '../data/aptitude.js';
 
@@ -41,4 +43,16 @@ test('generated answers are right', () => {
     assert.ok(Math.abs(want - got) < 1e-6, `${q.q} → ${pick}, expected ${want}`);
   }
   assert.ok(checked > 1000, String(checked));
+});
+
+test('partial aptitude round counts correct, wrong and skipped answers', () => {
+  const questions = aptitudeSet({level:1, count:5, focus:'Quantitative'});
+  const results = [10,0,0].map((score,i)=>({question:questions[i], score, skipped:i === 2, delivery:{seconds:5,limit:60}}));
+  const session = {questions, index:2, results};
+  finishAfterCurrent(session);
+  const summary = practicalSummary(results);
+  assert.equal(session.questions.length, 3);
+  assert.equal(summary.score, 3.3);
+  assert.equal(summary.right, 1);
+  assert.equal(summary.topics.reduce((sum,t)=>sum+t.total,0), 3);
 });

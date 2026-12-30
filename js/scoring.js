@@ -134,8 +134,12 @@ export function offlineScore(question, raw, language) {
 }
 
 // Without an AI key, a shallow answer still gets one probing follow-up about a point it missed.
+export function canFollowUpOffline(question, language) {
+  return !question.followUp && !question.repeat && !nonEnglish(language);
+}
+
 export function offlineFollowUp(question, result, language, style = 'Standard', probeBelow = 7) {
-  if (question.followUp || question.repeat || result.skipped || result.score >= probeBelow || !result.missed.length || nonEnglish(language)) return null;
+  if (!canFollowUpOffline(question, language) || result.skipped || result.score >= probeBelow || !result.missed.length) return null;
   const names = labels(question), index = names.indexOf(result.missed[0]);
   if (index < 0) return null;
   const point = /^[A-Z][a-z]/.test(names[index]) ? names[index][0].toLowerCase() + names[index].slice(1) : names[index];

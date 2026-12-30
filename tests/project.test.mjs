@@ -1,4 +1,5 @@
 import test from 'node:test';
+import {finishAfterCurrent} from '../js/rounds.js';
 import assert from 'node:assert/strict';
 import { questions, selectQuestions } from '../data/questions.js';
 import { offlineScore, delivery } from '../js/scoring.js';
@@ -70,4 +71,24 @@ test('AI responses that echo personal text stay out of history and review storag
   saveSession({date:1,role:'SQL',results:[{...result(4),question:generated}]},store);
   assert.ok(!store.data.includes('private'));
   assert.equal(JSON.parse(store.data).history[0].score,4);
+});
+
+test('early reports and private history count only submitted and skipped questions', () => {
+  for (const scores of [[8,6,7],[8,6,0]]) {
+    const items = new Map();
+    const store = {getItem:k=>items.get(k), setItem:(k,v)=>items.set(k,v)};
+    const results = scores.map((score,i)=>({...result(score), question:questions[i], skipped:score === 0}));
+    const session = {questions:questions.slice(0,10), index:2, results, date:1, role:'SQL', resume:'private text'};
+    finishAfterCurrent(session);
+    const average = scores[2] ? 7 : 4.7;
+    assert.equal(summarise(results).score, average);
+    saveSession(session,store);
+    const {history, queue} = loadProgress(store);
+    assert.equal(history.length, 1);
+    assert.equal(history[0].count, 3);
+    assert.equal(history[0].score, average);
+    assert.deepEqual(history[0].breakdown.map(r=>r.skipped), scores.map(s=>s === 0));
+    assert.deepEqual(queue.map(r=>r.question.id), results.filter(r=>r.score < 7).map(r=>r.question.id));
+    assert.doesNotMatch(JSON.stringify([...items]), /private text/);
+  }
 });

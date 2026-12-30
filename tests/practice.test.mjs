@@ -1,4 +1,5 @@
 import test from 'node:test';
+import {finishAfterCurrent} from '../js/rounds.js';
 import assert from 'node:assert/strict';
 import * as storage from '../js/storage.js';
 import * as scoring from '../js/scoring.js';
@@ -61,4 +62,15 @@ test('progress migrates old local dates and saves one date per day and one score
   const saved = storage.loadProgress(store);
   assert.equal(saved.history.length,100);
   assert.equal(storage.practiceLine(saved, '2026-01-01'), '2-day practice streak · 103 sessions · best score 7.4');
+});
+
+test('early completion exports the best attempt and omits the next question', () => {
+  const best = scoring.bestAttempt(result(8,'Better answer'), result(5,'Worse answer'));
+  const session = {questions:questions.slice(0,2), index:0, results:[best], role:'Analyst', date:0};
+  finishAfterCurrent(session);
+  for (const text of [report(session), markdown(session)]) {
+    assert.match(text, /Better answer/);
+    assert.doesNotMatch(text, /Worse answer/);
+    assert.ok(!text.includes(questions[1].q));
+  }
 });

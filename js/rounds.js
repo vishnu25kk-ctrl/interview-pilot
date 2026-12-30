@@ -18,6 +18,14 @@ export function opening(name, index) {
 }
 export const paced = (questions, name) => questions.map(q => ({...q, timeSec:Math.round(q.timeSec * styleOf(name).time / 5) * 5}));
 
+export function canFinishEarly(session, followUpPossible) {
+  return session.feedback === 'end' && (session.index + 1 < session.questions.length || followUpPossible);
+}
+
+export function finishAfterCurrent(session) {
+  session.questions.length = session.index + 1;
+}
+
 export const isPractical = round => round === 'Coding' || round === 'Aptitude';
 export function practicalQuestions({round, level, count, focus}) {
   const unique = round === 'Coding' ? codingSet({level, count, focus}) : aptitudeSet({level, count, focus});

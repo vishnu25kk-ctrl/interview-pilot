@@ -1,5 +1,5 @@
 import {assess, sharedReady, tailor, topUp, withShared} from './ai.js';
-import {answerMethod, attemptLabel, bestAttempt, countWords, delivery, offlineFollowUp, offlineScore} from './scoring.js';
+import {answerMethod, attemptLabel, bestAttempt, canFollowUpOffline, countWords, delivery, offlineFollowUp, offlineScore} from './scoring.js';
 import {answerAudio, canListen, canSpeak, languages, listen, meter, speak} from './speech.js';
 import {loadSettings, saveSettings, loadProgress, saveSession, clearProgress, pauses, weakThreshold} from './storage.js';
 import {setup, progress, bindSetup} from './setup.js';
@@ -9,7 +9,7 @@ import {learnFor, learnTopic, suggestions, videoLanguages, videoLanguageFor} fro
 import {openCamera, liveStatus, preloadTracking} from './body.js';
 import {interviewer, photoInterviewer} from './avatar.js';
 import {loadFace, saveFace, clearFace} from './face.js';
-import {adapt, isPractical, nextLevel, opening, paced, spares, styleOf} from './rounds.js';
+import {adapt, canFinishEarly, finishAfterCurrent, isPractical, nextLevel, opening, paced, spares, styleOf} from './rounds.js';
 import {mark, mountEditor, practicalPanel, runExamples} from './practical.js';
 import {closeRunner} from './runner.js';
 
@@ -400,6 +400,15 @@ function difficultyTag(question) {
   return `<span class="diff-tag diff-${label.toLowerCase()}">${label}</span>${moved ? `<span class="small moved">${moved === 'harder' ? 'Stepping up' : 'Stepping down'}</span>` : ''}`;
 }
 
+function finishOption(followUpPossible = false) {
+  if (!canFinishEarly(session, followUpPossible)) return '';
+  return `<label class="check-row finish-option">
+    <input type="checkbox" id="finish-after" aria-describedby="finish-hint">
+    <span>Finish after this question</span>
+  </label>
+  <p id="finish-hint" class="muted small">Submit or skip this question to see your report. Remaining questions won't affect your score.</p>`;
+}
+
 function questionPanel(question) {
   const control = (action, name, text, attributes = '') => `<button class="control" data-action="${action}" ${attributes}>${icon(name)}<span>${text}</span></button>`;
   return `<section class="panel interview-panel">
@@ -425,6 +434,7 @@ function questionPanel(question) {
       <textarea rows="5" id="answer" aria-describedby="prompt mic-notice" placeholder="Type your answer here…" ${session.voice ? 'hidden' : ''}></textarea>
       <p class="muted small" id="mic-notice" role="status">${canListen ? '' : 'Voice answers need Chrome, Edge or Safari. You can type your answer here.'}</p>
     </div>
+    ${finishOption(mayFollowUp(question))}
     <div class="controls">
       ${control('mic','mic','Mute',canListen ? '' : 'disabled')}
       ${control('repeat','repeat','Repeat',canSpeak ? '' : 'disabled')}
@@ -438,13 +448,13 @@ function questionPanel(question) {
 function askPractical(question) {
   playback = null;
   const current = turn = {question, started:null, submitted:false};
-  page('interview','Question '+(session.index+1)+' of '+session.questions.length,session.role+' · '+session.round,practicalPanel(question,difficultyTag(question)),session.notice);
+  page('interview','Question '+(session.index+1)+' of '+session.questions.length,session.role+' · '+session.round,practicalPanel(question,difficultyTag(question),finishOption()),session.notice);
   main.classList.toggle('coding',question.kind === 'coding');
   session.notice = '';
   mountEditor(current);
   startTimer(current);
 }
-async function submitPractical(current, skip, expired) {
+async function submitPractical(current, skip, expired, finish, checkbox) {
   current.finalising = true;
   const seconds = Math.min(current.question.timeSec,(performance.now()-current.started)/1000);
   const buttons = [...main.querySelectorAll('button')];
@@ -454,6 +464,7 @@ async function submitPractical(current, skip, expired) {
   if (turn !== current) return;
   current.finalising = false;
   if (marked.notice) {
+    if (checkbox) checkbox.disabled = false;
     buttons.forEach(b=>{b.disabled=false;});
     $('#mic-notice').textContent = marked.notice;
     return;
@@ -463,6 +474,7 @@ async function submitPractical(current, skip, expired) {
   turn = null;
   const result = {question:current.question, expired, method:null, covered:[], missed:[], scores:{}, delivery:{seconds:Math.round(seconds),limit:current.question.timeSec}, ...marked};
   session.results[session.index] = bestAttempt(session.results[session.index],result);
+  if (finish) return finishSession();
   if (session.feedback === 'end' || (skip && !expired)) advance();
   else showFeedback(result);
 }
@@ -638,12 +650,16 @@ function openMic() {
 
 // Limiting follow-ups (one for every three questions by default) keeps the interview close to its planned length.
 const mayFollowUp = question => options.followUp && !question.followUp
+  && ((options.key && !session.offline) || canFollowUpOffline(question, options.language))
   && session.followUps < Math.ceil(session.questions.filter(q=>!q.followUp).length / styleOf(session.style).every);
 
 async function submit(skip = false, expired = false) {
   const current = turn;
   if (!current || current.submitted || current.finalising) return;
-  if (current.question.kind) return submitPractical(current,skip,expired);
+  const checkbox = $('#finish-after');
+  const finish = checkbox?.checked;
+  if (checkbox) checkbox.disabled = true;
+  if (current.question.kind) return submitPractical(current,skip,expired,finish,checkbox);
   const input = $('#answer');
   if (current.mic) {
     current.finalising = true;
@@ -653,6 +669,7 @@ async function submit(skip = false, expired = false) {
     current.finalising = false;
   }
   if (!skip && !expired && !input.value.trim()) {
+    if (checkbox) checkbox.disabled = false;
     if (session.voice) setState('muted');
     $('#mic-notice').textContent = session.voice ? 'No speech was heard yet. Unmute and answer, or choose Skip.' : 'Type an answer or choose Skip.';
     if (!session.voice) input.focus();
@@ -677,7 +694,7 @@ async function submit(skip = false, expired = false) {
     $('#mic-notice').innerHTML = 'Reviewing your answer… <button class="link" data-action="offline">Use offline scoring now</button>';
     const request = requestOptions();
     try {
-      feedback = await assess(question,answer,mayFollowUp(question),request);
+      feedback = await assess(question,answer,!finish && mayFollowUp(question),request);
       session.misses = 0;
     } catch (err) {
       if (turn !== current) return;
@@ -688,9 +705,11 @@ async function submit(skip = false, expired = false) {
   }
   turn = null;
   const result = {...record,...(feedback ?? offlineScore(question,answer,options.language))};
-  if (!feedback && mayFollowUp(question)) result.followUp = offlineFollowUp(question,result,options.language,session.style,styleOf(session.style).probeBelow);
+  if (!finish && !feedback && mayFollowUp(question)) result.followUp = offlineFollowUp(question,result,options.language,session.style,styleOf(session.style).probeBelow);
+  if (finish) delete result.followUp;
   if (result.followUp) { session.followUp = result.followUp; session.followUps++; }
   session.results[session.index] = bestAttempt(session.results[session.index],result);
+  if (finish) return finishSession();
   if (session.feedback === 'end') advance(Boolean(result.followUp));
   else if (result.skipped && !expired) advance();
   else showFeedback(result);
@@ -721,6 +740,11 @@ function showFeedback(result) {
     </section>`,notice);
   showPlayback();
   announce([notice,attempt || 'Score '+result.score+' out of ten.', session.practical ? '' : result.note || 'Missed points. '+(result.missed.join(', ')||'None')].join(' '));
+}
+
+function finishSession() {
+  finishAfterCurrent(session);
+  advance();
 }
 
 function advance(followUp = false) {
@@ -787,7 +811,7 @@ const actions = {
   },
   again:ask, next:()=>advance(), follow:()=>advance(true),
   // Long sessions (for example 500 questions) can stop after any answer and still get a full report.
-  finish:()=>{ session.questions.length = session.index + 1; advance(); },
+  finish:finishSession,
   offline:()=>{
     pending?.abort();
     session.offline = true;

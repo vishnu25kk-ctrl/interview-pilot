@@ -232,6 +232,9 @@ th button .method {display:flex;width:max-content;margin-top:4px}
 .captions:empty::before {content:"Your words appear here as you speak.";color:var(--muted)}
 #answer {margin-top:10px}
 #mic-notice:not(:empty) {margin-top:8px}
+.finish-option {align-items:flex-start;margin-top:20px}
+.finish-option input {margin-top:3px}
+#finish-hint {margin:4px 0 0 28px;overflow-wrap:anywhere}
 .controls {display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin-top:20px}
 .control {min-width:72px;min-height:56px;flex-direction:column;gap:4px;padding:6px 10px;border-radius:8px;font-size:.8rem;font-weight:500}
 .control:hover:not(:disabled) {background:var(--tag)}
