@@ -1,6 +1,25 @@
-# Codex Evidence Pack
+# ZapInterview | Codex Evidence Pack
 
-Every entry below comes from the saved Codex session files and run logs for this project. Times are UTC. All sessions used Codex CLI 0.174.0 through `codex exec`. The commands were launched, and the specs and prompts written, with Claude Code under the author's direction. Codex did the work inside each session.
+**Vishnu S** · [Live interview coach](https://vishnu25kk-ctrl.github.io/interview-pilot/) · [Automated test runs](https://github.com/vishnu25kk-ctrl/interview-pilot/actions/workflows/test.yml)
+
+## Release verification on 30 December 2026
+
+In a separate Codex review, the app passed the original 136 tests, but a browser check exposed a problem. Starting a Python example run and immediately submitting the same correct solution produced an internal error. The two runs shared a response handler. Codex queued runs by language and verified the fix with JavaScript, Python and SQL.
+
+The [release commit](https://github.com/vishnu25kk-ctrl/interview-pilot/commit/124db9c1073f02f3ef47365574f017f550f3208b) also protects uploads that start offline, clears the sample role when a new resume replaces it, respects microphone settings, fixes camera and voice controls and includes submitted code in printed reports. The shared AI Worker now refunds empty replies and keeps late refunds separate from the next day's usage.
+
+| Check | Result |
+|---|---|
+| Node test suite | 143 passed, including seven new regression tests |
+| Browser coding checks | 17 JavaScript solutions passed 96 cases, 17 Python solutions passed 96 cases and nine SQL solutions passed 27 cases |
+| Browser flows | Chrome, Firefox and WebKit at desktop and mobile widths, including resume upload, early finish and report review |
+| Simulated cases | Delayed AI availability, blocked storage, microphone and camera behavior, AI limits and a request spanning UTC midnight |
+
+The browser checks used fictional data. Media simulations check the controls and device lifecycle. They do not measure speech recognition or camera accuracy on physical phones.
+
+## Original build records
+
+The session table covers the original saved Codex CLI 0.174.0 logs. Times are UTC. Under the author's direction, Claude Code helped write the specifications and prompts and launch the sessions. Codex performed the tasks recorded inside them. The later release review above is separate from those session totals.
 
 ## Sessions
 
@@ -17,10 +36,11 @@ Every entry below comes from the saved Codex session files and run logs for this
 | 9 | Build, Test, Document, Fix | `01a2c532-2ce8-7ae2-a944-525c0b625531` | 04:25–04:32 | gpt-6.2-sol · medium | 32 | 57,517 in total, including the resumed fix |
 | 10 | Review | `01a2c535-538d-7bd2-a665-9813ff8e0025` | 04:28–04:31 | gpt-6.3-astra · high | 10 | 61,426 |
 | 11 | Deploy checklist | `01a2c53b-c2b0-7250-a764-d3790cd56e8b` | 04:35–04:36 | gpt-6-luna · low | 6 | 19,419 |
+| 12 | Planning only, stopped | `01a2c54d-8e29-7000-a283-8199b9cd78fb` | 04:55–04:57 | gpt-6.3-astra · high | 16 | 102,927 |
 
 Tokens exclude cached input. Codex started sessions 2 and 4 itself, as review subagents of sessions 1 and 3.
 
-Sessions 1–5 ran on 28 December 2026 and sessions 6–11 on 30 December 2026.
+Sessions 1–5 ran on 28 December 2026 and sessions 6–12 on 30 December 2026. The 12 records total 267 tool calls and 1,117,979 new tokens. Session 12 was a stopped planning exercise. The proposed rebuild did not ship.
 
 ## What each session did
 
@@ -67,7 +87,7 @@ These sessions took one improvement from reading the code to release.
 - **Plan (8):** checked those notes against the code and corrected one: candidates could finish early only when feedback was shown after each answer. It proposed "Finish after this question". Output: [plan.md](codex/plan.md).
 - **Build and test (9):** built it with six new tests. Codex could not open a browser in its sandbox and said so.
 - **Review (10):** a separate session found two real problems. The checkbox could be changed after submitting, and it appeared on some final questions where it did nothing. Output: [review.md](codex/review.md).
-- **Fix (9, resumed):** fixed both findings and added a test. 136 tests pass. Commit `79cbb9c`.
+- **Fix (9, resumed)** fixed both findings and added a test. At commit `79cbb9c`, 136 tests passed.
 - **Automate (7):** wrote [test.yml](../.github/workflows/test.yml), which runs the tests on every push and pull request. Commit `59bac9d`.
 - **Deploy (11):** wrote the [release checklist](RELEASE.md). Its sandbox had no network access, so it reported the live checks as not run. They were run afterwards with Claude Code and passed, along with browser tests of the new feature.
 
@@ -82,7 +102,7 @@ These sessions took one improvement from reading the code to release.
 | Web lookups for current documentation | 1, 3, 7 |
 | Browser tests and viewing screenshots | 1, 3, 5 |
 | Resuming a session to fix review findings | 9 |
-| Read-only sandbox for work that must not change code | 6, 8, 10 |
+| Read-only sandbox for work that must not change code | 6, 8, 10, 12 |
 | GitHub Actions | 7 |
 
 ## Model and effort
@@ -93,8 +113,8 @@ These sessions took one improvement from reading the code to release.
 | Early reviews (2, 4) | gpt-6.3-astra · xhigh | The default setting; lower effort would probably have been enough |
 | Reading code, writing a checklist (6, 11) | gpt-6-luna · low | Simple work for a small model |
 | Workflow and a small planned feature (7, 9) | gpt-6.2-sol · medium | The plan had already settled the hard choices |
-| Planning and review (8, 10) | gpt-6.3-astra · high | Judgement matters most here |
+| Planning and review (8, 10, 12) | gpt-6.3-astra · high | Judgement matters most here |
 
-## What Codex did not do
+## Other contributions to the original build
 
 Claude Code wrote the original spec and change requests, finished and committed Codex's work, and built most of the later features: the video interview, Learn page, voice-first redesign, coding and aptitude rounds, and shared AI. The `Co-Authored-By` lines in the commit history show this. [AGENTS.md](../AGENTS.md) lists which tool did what.

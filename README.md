@@ -6,13 +6,13 @@ ZapInterview is a browser-based mock interview coach for any occupation or caree
 
 Built for the GeeksforGeeks × OpenAI **Build with Codex** contest.
 
-**[▶ Try it live](https://vishnu25kk-ctrl.github.io/interview-pilot/)** · [75-second demo of the first version](docs/demo.mp4) · no sign-up, no API key needed
+**[▶ Try it live](https://vishnu25kk-ctrl.github.io/interview-pilot/)** · [Codex evidence](docs/CODEX-EVIDENCE.md) · [75-second demo of the first version](docs/demo.mp4) · no sign-up or API key needed
 
 ![ZapInterview setup screen](docs/screenshot.png)
 
 ### Why it exists
 
-Most people walk into interviews without ever hearing a real question out loud. Paid mock-interview tools cost money, focus on software jobs, and store your resume in an account. ZapInterview is free, needs no account and works for **any job**, from nurse or teacher to sales rep or engineer. It never stores your resume, and you can turn AI off to keep every word in your browser.
+Candidates need a way to rehearse answers out loud, see what they missed and try again. A nurse can practise explaining a handover, a teacher can discuss a lesson plan and an engineer can practise coding. ZapInterview keeps resume text and answers out of saved history. For local scoring, turn off shared AI, clear any personal key and type your answers.
 
 | Resume in, role detected | Tailored question | Feedback | Report |
 |---|---|---|---|
@@ -99,7 +99,9 @@ The data pack retains the original 48 specialist questions. Set a more specific 
 
 The badge changes to **AI scoring** when AI is available. The app makes one structured profile request for the current resume and optional job, then a separate request at interview start for the selected number of questions. Changing the source text can trigger a new analysis. Changing the role, round or question count reuses the profile. A manual role selection takes priority over the AI suggestion.
 
-If one AI request fails, that answer is scored offline and AI is tried again on the next one. A rejected key, or two failures in a row, switches the rest of the round to offline scoring. Tailoring falls back to the built-in question bank. A new interview retries the configured provider. To return to offline mode, select **Clear key**, then **Save settings**.
+If an assessment fails, the app scores that answer locally. A rejected key, a daily limit or two consecutive failures switch the rest of the round to offline scoring. The report explains the switch. If question generation fails, built-in questions fill the gaps.
+
+For offline scoring, open **Settings**, select **Clear key**, uncheck **Use the free shared AI when I have no key** and save. Confirm the **Offline scoring** badge before uploading. If a shared AI availability check finishes after you start adding a resume or job description, that draft stays offline until you opt in. Turning off **Answer by speaking** skips the microphone check. If browser storage is blocked, settings apply until you reload.
 
 AI feedback is practice guidance. The prompt limits rewrites to the candidate’s answer and the reference, and asks for placeholders where experience is missing. Check any suggested wording against your own experience.
 
@@ -150,7 +152,7 @@ For a browser smoke test, upload [the fictional TXT resume](tests/fixtures/mira-
 
 ## Built with Codex
 
-The first version of ZapInterview was built in a day with OpenAI Codex (`codex exec`) doing the implementation, and a human doing product direction, review and real-world testing. Later features were built with Claude Code (step 5).
+Vishnu S directed the project, reviewed the results and tested the app. OpenAI Codex implemented the first version, extended resume support and later helped test and fix the release. Claude Code helped write the specifications, launch the original Codex sessions and build later features.
 
 1. **Spec to working app.** The product was written up as [SPEC.md](SPEC.md): constraints (static site, no backend, works offline), features in priority order, and a quality bar. Codex turned it into native ES modules, a 64-question bank, the offline rubric, the interface and a Node test suite. It also checked the flow in Chromium from 360 px to desktop.
 2. **Change request: any job, resume first.** Testing showed the first version only served data roles. [CHANGE-1-ALL-JOBS.md](CHANGE-1-ALL-JOBS.md) asked Codex to rebuild around resume upload. It added in-browser PDF/DOCX parsing, role detection, 12 role packs (155 questions), resume templates and a resume deep-dive round, all with fictional test fixtures.
@@ -162,9 +164,11 @@ The first version of ZapInterview was built in a day with OpenAI Codex (`codex e
 4. **Change request: stand out from paid tools.** Comparing ZapInterview with commercial interview coaches showed what candidates still pay for or cannot get at all. [CHANGE-2-UNIQUE.md](CHANGE-2-UNIQUE.md) asked Codex for six features: try again with score change, answer playback, resume-to-job match, a prep kit, Indian-language answers and a practice streak. Codex wrote them test-first. Review then found that its job matcher counted ordinary words such as "Summary" and "Highly" as skills, split "Machine Learning" and listed "BI" next to "Power BI". These were fixed with regression tests.
 5. **Later additions with Claude Code.** After the Codex build, the video interview with body-language feedback, the Learn page of free courses and videos, sessions of up to 1000 questions, the voice-first redesign, the coding and aptitude rounds, interviewer styles, adaptive difficulty and the shared AI server were built with the Claude Code AI assistant, with the same test-first approach and live browser checks.
 
-6. **One feature through the whole lifecycle.** Codex read the code, planned "Finish after this question", built it, reviewed it in a separate session, fixed what the review found, and added automatic tests on GitHub. The [Codex Evidence Pack](docs/CODEX-EVIDENCE.md) lists every session with its model and effort.
+6. **One feature through the whole lifecycle.** Codex read the code, planned "Finish after this question", built it, reviewed it in a separate session, fixed what the review found, and added automatic tests on GitHub. The [Codex Evidence Pack](docs/CODEX-EVIDENCE.md) lists the original sessions with their models and effort levels.
 
-The result: 136 passing tests, a live site, and an app that a nurse, a teacher or a Power BI developer can each use in under a minute, in their own language.
+7. **Release testing and fixes.** Codex reproduced issues in the browser and corrected upload privacy, sample role selection, microphone and camera controls, coding submissions, report printing, AI fallback and quota accounting. See the [release changes](https://github.com/vishnu25kk-ctrl/interview-pilot/commit/124db9c1073f02f3ef47365574f017f550f3208b).
+
+The 30 December 2026 release passed **143 automated tests**. In a separate browser check, all 43 reference solutions passed 219 cases across JavaScript, Python and SQL. The [evidence pack](docs/CODEX-EVIDENCE.md) separates the original session records from this release verification.
 
 ## Roadmap
 

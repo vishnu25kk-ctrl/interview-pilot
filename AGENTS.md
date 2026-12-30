@@ -23,7 +23,9 @@ OpenAI Codex built the first version and its two largest early changes, then too
 | Review | Three code reviews that found privacy, voice, data-loss and form problems | Codex | Sessions 2, 4 and 10, [review.md](docs/codex/review.md) |
 | Document | First README and later updates | Codex | Sessions 1, 3 and 9 |
 | Deploy | Release checklist | Codex | Session 11, [RELEASE.md](docs/RELEASE.md) |
-| Deploy | GitHub Pages site and Cloudflare Worker | Claude Code | [server/](server/) |
+| Deploy | Initial GitHub Pages site and Cloudflare Worker | Claude Code | [server/](server/) |
+| Review, fix and test | Corrected upload privacy, media controls, coding submissions, reports and shared AI quotas. The release passed 143 tests. | Codex | [Release changes](https://github.com/vishnu25kk-ctrl/interview-pilot/commit/124db9c1073f02f3ef47365574f017f550f3208b) |
+| Deploy | Published the reviewed frontend and shared AI quota fixes | Codex | [GitHub Actions](https://github.com/vishnu25kk-ctrl/interview-pilot/actions) and Worker version `5786f072` |
 | Automate | Tests on every push and pull request | Codex | Session 7, [test.yml](.github/workflows/test.yml) |
 | Automate | Version stamp on every release, with a test that fails when it is stale | Claude Code | [scripts/stamp.mjs](scripts/stamp.mjs) |
 
