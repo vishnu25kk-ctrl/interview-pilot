@@ -1,10 +1,11 @@
 import {questions} from '../data/questions.js';
-import {languages,defaultLanguage} from './speech.js';
+import {accents,languages,defaultLanguage} from './speech.js';
+import {dimensions,paces,round1} from './scoring.js';
 
 const bank = new Map(questions.map(question=>[question.id,question]));
 const progressKey = 'interviewPilot.progress.v1';
 const preferencesKey = 'interviewPilot.settings.v1';
-const defaults = { provider:'gemini', key:'', free:true, read:true, voice:true, handsFree:true, pause:6, followUp:true, video:false, language:defaultLanguage };
+const defaults = { provider:'gemini', key:'', free:true, read:true, voice:true, handsFree:true, pause:6, followUp:true, video:false, language:defaultLanguage, pace:'Standard', accent:'auto' };
 export const pauses = [4,6,10];
 export const weakThreshold = 7;
 
@@ -44,6 +45,8 @@ export function loadSettings() {
   options.provider = prefs.provider === 'openai' ? 'openai' : 'gemini';
   if (typeof prefs.key === 'string') options.key = prefs.key;
   if (Object.hasOwn(languages,prefs.language)) options.language = prefs.language;
+  if (Object.hasOwn(paces,prefs.pace)) options.pace = prefs.pace;
+  if (Object.hasOwn(accents,prefs.accent)) options.accent = prefs.accent;
   if (pauses.includes(prefs.pause)) options.pause = prefs.pause;
   // Settings saved before voice-first practice stored handsFree:false as the old default, not a choice.
   const names = typeof prefs.voice === 'boolean' ? ['read','voice','handsFree','followUp','video'] : ['read','followUp','video'];
@@ -63,7 +66,10 @@ export function loadProgress(storage) {
   const history = list(data.history).filter(entry => Number.isFinite(entry?.date)
     && typeof entry.role === 'string' && validScore(entry.score)
     && Number.isInteger(entry.count) && Array.isArray(entry.breakdown)
-    && entry.breakdown.every(row=>typeof row?.category === 'string' && validScore(row.score)));
+    && entry.breakdown.every(row=>typeof row?.category === 'string' && validScore(row.score)))
+    // The job and the four averages are newer than the rest. Drop damaged ones and keep the session.
+    .map(({job, scores, ...entry}) => ({...entry, ...(typeof job === 'string' && job.trim() && {job}),
+      ...(scores && dimensions.every(k=>validScore(scores[k])) && {scores})}));
   const queue = list(data.queue).filter(item => bank.has(item?.id) && Number.isFinite(item.due)
     && [0,1,2].includes(item.step)).map(({id,due,step})=>({question:bank.get(id),due,step}));
   if (!history.length) return {history,queue};
@@ -95,9 +101,12 @@ export function reviseQueue(queue, results, now) {
 
 export function saveSession(session, storage) {
   const {history, queue, dates=[], total=0, best=0} = loadProgress(storage);
-  const {date, role, round, results} = session;
+  const {date, role, job, round, results} = session;
+  const rated = results.length && results.every(r=>dimensions.every(k=>Number.isFinite(r.scores?.[k])));
   const score = Math.round(10 * results.reduce((n,r) => n + r.score, 0) / results.length) / 10;
   const entry = { date, role, round, score, count: results.length,
+    ...(job && {job}),
+    ...(rated && {scores:Object.fromEntries(dimensions.map(k=>[k,round1(results.reduce((n,r)=>n+r.scores[k],0)/results.length)]))}),
     breakdown: results.map(r => ({category:r.question.generated ? 'AI question' : r.question.category,
       score:r.score, skipped:r.skipped, attempts:r.attempts ?? 1})) };
   const data = { history:[entry, ...history].slice(0,100),

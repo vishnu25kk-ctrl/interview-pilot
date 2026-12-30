@@ -23,13 +23,16 @@ Candidates need a way to rehearse answers out loud, see what they missed and try
 **What it does**
 
 - **Resume upload** supports PDF, DOCX, TXT and Markdown. The browser reads the file and suggests a role, experience level and skills for you to check.
-- **Any job:** 155 built-in questions across 12 role packs, resume-based templates, and an "Other" option for any title. With AI on, questions are generated from your own resume and the job description.
+- **Any job:** 180 built-in questions across 12 role packs, resume-based templates, and an "Other" option for any title. With AI on, questions are generated from your own resume and the job description.
 - **Feels like a real interview:** questions are read aloud, you answer by speaking against a timer with live captions, your answer is submitted when you stop talking, and a follow-up is asked when an answer is shallow.
 - **Coding round:** 26 problems (17 algorithm, 9 SQL) with a code editor. Write JavaScript, Python or SQL, run the examples, then submit against hidden tests. Code runs only in your browser, in a worker that stops endless loops.
 - **Aptitude round:** timed quantitative, logical and verbal multiple-choice questions for campus placements, with full working for every answer. Most are generated with calculated answers, so long sessions do not run out.
 - **Choose your interviewer:** Friendly, Standard or Tough changes the tone, the time and how often you are probed. The scoring standard stays the same.
 - **Difficulty that adapts:** questions step up after a strong answer and down after a weak one. Turn it off to stay at one level.
 - **Answer feedback** covers accuracy, depth, structure (STAR) and communication. Review missed points, check suggested wording against your experience and track filler words and speaking pace.
+- **Two good answers:** 25 workplace scenarios, at least two for every role pack, show a second strong answer so you can see more than one right approach.
+- **Compare your progress:** filter past sessions by role and compare the first and latest score for accuracy, depth, structure and communication.
+- **Voice practice your way:** choose a relaxed, standard or fast pace target and an Indian, American or British interviewer voice where your device has one.
 - **Gets you better over time:** a report with a radar chart and the top three fixes, Markdown and PDF export, history, and spaced repetition for weak questions.
 - **Shows the correct answer:** every question ends with a verdict, a full correct answer and a how-to-answer tip, so a wrong answer still teaches you something.
 - **Try again:** re-answer the same question straight away and see your improvement ("Attempt 2 · 7.7/10, +7.4"). The report keeps your best attempt.
@@ -73,7 +76,7 @@ The browser reads plain text and Markdown directly. For DOCX, it unpacks `word/d
 
 Without a key, local rules find job titles, keywords, listed skills, work highlights and stated years of experience. A target title takes priority over the role in the resume. Check the result before starting, especially when changing careers or using a resume with dates alone.
 
-The offline bank has **155 questions** with timing, difficulty, reference answers and synonym patterns. It includes 26 shared behavioural questions, 15 general questions and 12 role packs with at least six questions each. Templates add questions about your own work and skills. Longer rounds use adjacent difficulty levels and general scenarios to fill remaining places.
+The offline bank has **180 questions** with timing, difficulty, reference answers and synonym patterns. It includes 26 shared behavioural questions, 15 general questions and 12 role packs with at least eight questions each. Templates add questions about your own work and skills. Longer rounds use adjacent difficulty levels and general scenarios to fill remaining places.
 
 | Role packs | | |
 | --- | --- | --- |
@@ -82,12 +85,12 @@ The offline bank has **155 questions** with timing, difficulty, reference answer
 | Healthcare/Nursing | Teaching | Design/UX |
 | Mechanical/Civil Engineering | HR/Recruiter | Project Manager |
 
-The data pack retains the original 48 specialist questions. Set a more specific title such as **SQL Analyst** or **Data Engineer** to focus the round. For other occupations, enter a custom title and include a line such as `Skills: sourdough, pastry decoration` in the resume.
+The data pack has 51 specialist questions. Set a more specific title such as **SQL Analyst** or **Data Engineer** to focus the round. For other occupations, enter a custom title and include a line such as `Skills: sourdough, pastry decoration` in the resume.
 
 ### How feedback works
 
 - **Rubric** scores accuracy (45%), depth (25%), structure (15%) and communication (15%) on a ten-point scale. Behavioural structure checks for situation, task, action and result (STAR). Offline matching can miss valid paraphrases or reward isolated terms. It provides a reference response to practise against.
-- **Delivery** counts words, common fillers and elapsed time locally. Words per minute uses the voice transcript and speech timing. A typed answer has no measured speaking pace. Skipped questions score zero and count in the overall average.
+- **Delivery** counts words, common fillers and elapsed time locally. Words per minute uses the voice transcript and speech timing, and is compared with the pace target in Settings (110–165 by default). A typed answer has no measured speaking pace. Skipped questions score zero and count in the overall average.
 - **Review** queues built-in questions below 7/10 after one day. Successful reviews extend the interval to three days, then seven days. A third success retires the question. A miss restarts the sequence. Resume templates and AI-generated questions are available for immediate retry while the report is open. They stay out of the saved queue.
 - **Accessibility** includes native keyboard controls, focus indicators, live feedback, reduced-motion support, automatic light and dark themes and layouts down to 360 px. Use Tab to move between groups, arrow keys to change a radio selection and Escape to close a dialog.
 
@@ -174,9 +177,8 @@ The 30 December 2026 release passed **143 automated tests**. In a separate brows
 
 ## Roadmap
 
-- Add more scenario questions and alternate reference answers for each role.
-- Let candidates filter past sessions by role and compare individual dimensions.
-- Add configurable pacing targets and language preferences for voice practice.
+- Add a second good answer to the rest of the question bank.
+- Export and import practice history, so it can move between devices.
 
 ## License
 

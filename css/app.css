@@ -345,6 +345,14 @@ table {width:100%;border-collapse:collapse;margin-top:12px;table-layout:fixed}
 th,td {text-align:left;border-bottom:1px solid var(--line);padding:10px 4px;font-weight:400}
 thead th {font-size:.875rem;color:var(--muted)}
 thead th:nth-child(n+2) {width:96px}
+.score-table thead th:nth-child(n+2) {width:19%}
+.score-table tbody th {padding-right:0;padding-left:0}
+.score-table .chosen :is(th,td) {font-weight:600}
+.score-table .up {color:var(--good)}
+.score-table .down {color:var(--bad)}
+#comparison>h3 {margin:24px 0 8px}
+.compare-chart .trend {display:block;width:min(420px,100%);margin-top:8px}
+.history-filters {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;max-width:520px;margin:12px 0 20px}
 td small {display:block}
 th button {width:100%;justify-content:flex-start;text-align:left;font-weight:500;min-height:40px}
 .detail>td {padding:4px 16px 20px;background:var(--bg)}

@@ -18,10 +18,20 @@ export const countWords = text => text.match(/[\p{L}\p{N}][\p{L}\p{N}\p{M}]*(?:[
 export const countFillers = text => text.match(/\b(?:um+|uh+|like|basically|actually|you\s+know|so)\b/gi)?.length ?? 0;
 export const wpm = (words, seconds) => seconds > 0 ? Math.round(words * 60 / seconds) : 0;
 
+// The speaking pace you aim for, in words per minute.
+export const paces = {Relaxed:[90,130], Standard:[110,165], Fast:[140,190]};
+export const paceRange = name => paces[name] ?? paces.Standard;
+export function paceNote({wpm:rate, pace}) {
+  if (!rate) return '';
+  const [low, high] = paceRange(pace);
+  return `${rate < low ? 'Slower than' : rate > high ? 'Faster than' : 'On'} your ${low}–${high} WPM target`;
+}
+
 export function confidence(d) {
   if (!d.words) return null;
+  const [low, high] = paceRange(d.pace);
   const fillerPenalty = Math.max(0, 10 - (d.fillers / d.words) * 120);
-  const pacePenalty = d.wpm === null ? 7 : d.wpm >= 110 && d.wpm <= 165 ? 10 : d.wpm > 165 ? Math.max(0, 10 - (d.wpm - 165) * 0.12) : Math.max(0, 10 - (110 - d.wpm) * 0.08);
+  const pacePenalty = d.wpm === null ? 7 : d.wpm >= low && d.wpm <= high ? 10 : d.wpm > high ? Math.max(0, 10 - (d.wpm - high) * 0.12) : Math.max(0, 10 - (low - d.wpm) * 0.08);
   const timePct = d.seconds / d.limit;
   const timePenalty = timePct >= 0.3 && timePct <= 0.95 ? 10 : timePct > 0.95 ? 6 : Math.max(0, timePct * 30);
   const substance = Math.min(10, d.words * 0.25);
@@ -30,9 +40,9 @@ export function confidence(d) {
 
 export const confidenceLabel = score => score >= 8 ? 'High' : score >= 5.5 ? 'Moderate' : 'Low';
 
-export function delivery(text, seconds, limit, speechSeconds = 0, spokenWords = 0) {
+export function delivery(text, seconds, limit, speechSeconds = 0, spokenWords = 0, pace = 'Standard') {
   const d = { words: countWords(text), fillers: countFillers(text), seconds: Math.round(seconds), limit,
-    speechSeconds, spokenWords, wpm: speechSeconds && spokenWords ? wpm(spokenWords, speechSeconds) : null };
+    speechSeconds, spokenWords, pace, wpm: speechSeconds && spokenWords ? wpm(spokenWords, speechSeconds) : null };
   d.confidence = confidence(d);
   return d;
 }

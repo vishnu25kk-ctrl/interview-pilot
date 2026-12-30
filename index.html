@@ -16,9 +16,9 @@
   <meta name="twitter:card" content="summary_large_image">
   <title>ZapInterview · Practice</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpolygon points='13 2 3 14 12 14 11 22 21 10 12 10' fill='%2324c4a3'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="./css/app.css?v=6dae059c5e">
-  <script type="importmap">{"imports":{"./js/ai.js":"./js/ai.js?v=6dae059c5e","./js/app.js":"./js/app.js?v=6dae059c5e","./js/avatar.js":"./js/avatar.js?v=6dae059c5e","./js/body.js":"./js/body.js?v=6dae059c5e","./js/charts.js":"./js/charts.js?v=6dae059c5e","./js/face.js":"./js/face.js?v=6dae059c5e","./js/learn.js":"./js/learn.js?v=6dae059c5e","./js/match.js":"./js/match.js?v=6dae059c5e","./js/practical.js":"./js/practical.js?v=6dae059c5e","./js/prep.js":"./js/prep.js?v=6dae059c5e","./js/report.js":"./js/report.js?v=6dae059c5e","./js/resume.js":"./js/resume.js?v=6dae059c5e","./js/roles.js":"./js/roles.js?v=6dae059c5e","./js/rounds.js":"./js/rounds.js?v=6dae059c5e","./js/runner.js":"./js/runner.js?v=6dae059c5e","./js/scoring.js":"./js/scoring.js?v=6dae059c5e","./js/setup.js":"./js/setup.js?v=6dae059c5e","./js/speech.js":"./js/speech.js?v=6dae059c5e","./js/storage.js":"./js/storage.js?v=6dae059c5e","./js/ui.js":"./js/ui.js?v=6dae059c5e","./data/aptitude.js":"./data/aptitude.js?v=6dae059c5e","./data/coding.js":"./data/coding.js?v=6dae059c5e","./data/questions.js":"./data/questions.js?v=6dae059c5e"}}</script>
-  <script type="module" src="./js/app.js?v=6dae059c5e"></script>
+  <link rel="stylesheet" href="./css/app.css?v=db54e9d48a">
+  <script type="importmap">{"imports":{"./js/ai.js":"./js/ai.js?v=db54e9d48a","./js/app.js":"./js/app.js?v=db54e9d48a","./js/avatar.js":"./js/avatar.js?v=db54e9d48a","./js/body.js":"./js/body.js?v=db54e9d48a","./js/charts.js":"./js/charts.js?v=db54e9d48a","./js/face.js":"./js/face.js?v=db54e9d48a","./js/history.js":"./js/history.js?v=db54e9d48a","./js/learn.js":"./js/learn.js?v=db54e9d48a","./js/match.js":"./js/match.js?v=db54e9d48a","./js/practical.js":"./js/practical.js?v=db54e9d48a","./js/prep.js":"./js/prep.js?v=db54e9d48a","./js/report.js":"./js/report.js?v=db54e9d48a","./js/resume.js":"./js/resume.js?v=db54e9d48a","./js/roles.js":"./js/roles.js?v=db54e9d48a","./js/rounds.js":"./js/rounds.js?v=db54e9d48a","./js/runner.js":"./js/runner.js?v=db54e9d48a","./js/scoring.js":"./js/scoring.js?v=db54e9d48a","./js/setup.js":"./js/setup.js?v=db54e9d48a","./js/speech.js":"./js/speech.js?v=db54e9d48a","./js/storage.js":"./js/storage.js?v=db54e9d48a","./js/ui.js":"./js/ui.js?v=db54e9d48a","./data/aptitude.js":"./data/aptitude.js?v=db54e9d48a","./data/coding.js":"./data/coding.js?v=db54e9d48a","./data/questions.js":"./data/questions.js?v=db54e9d48a"}}</script>
+  <script type="module" src="./js/app.js?v=db54e9d48a"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to main content</a>
@@ -47,6 +47,11 @@
       <p class="small muted" id="privacy">Your key is stored in this browser only. With a key, your resume and job text go directly to the selected provider for analysis and questions. Answers go there for scoring. Use a trusted device and remove personal details.</p>
       <label for="language">Speaking language</label>
       <select name="language" id="language"></select>
+      <label for="accent">Interviewer's voice</label>
+      <select name="accent" id="accent" aria-describedby="accent-note"></select>
+      <p class="small muted" id="accent-note">Uses this accent when your device has it, or the closest English voice if not.</p>
+      <label for="pace">Speaking pace to aim for</label>
+      <select name="pace" id="pace"></select>
       <label for="pause">Silence before submitting</label>
       <select name="pause" id="pause"></select>
       <div class="options">

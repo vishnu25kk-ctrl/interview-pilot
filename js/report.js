@@ -2,7 +2,7 @@ import {learnFor, learnTopic, videoLanguageFor} from './learn.js';
 import {bodyOverview} from './body.js';
 let videoLanguage = 'English';
 export const setVideoLanguage = code => { videoLanguage = videoLanguageFor(code); };
-import {dimensions, methodLabels, round1, wpm, confidence, confidenceLabel} from './scoring.js';
+import {dimensions, methodLabels, round1, wpm, confidence, confidenceLabel, paceNote, paceRange} from './scoring.js';
 import {radar} from './charts.js';
 import {escapeHTML as esc, time, icon, dateLabel, downloadMarkdown} from './ui.js';
 import {weakThreshold} from './storage.js';
@@ -15,8 +15,9 @@ function coaching(results, scores, stats) {
   if (results.some(r=>r.skipped)) fixes.push('Revisit skipped questions. Start with a definition or a concrete situation.');
   if (gaps.length) fixes.push(`For question ${gaps[0].i + 1}, explain "${gaps[0].point}" and give an example.`);
   if (stats.words && stats.fillers / stats.words > .04) fixes.push('Replace filler words with a short pause before each new point.');
-  if (stats.wpm > 170) fixes.push('Slow down and pause between your reasoning and your conclusion.');
-  if (stats.wpm && stats.wpm < 95) fixes.push('Rehearse a concise opening to keep your speaking pace steady.');
+  const [low, high] = paceRange(stats.pace);
+  if (stats.wpm > high + 5) fixes.push('Slow down and pause between your reasoning and your conclusion.');
+  if (stats.wpm && stats.wpm < low - 15) fixes.push('Rehearse a concise opening to keep your speaking pace steady.');
   if (results.some(r=>r.delivery.seconds >= r.delivery.limit)) fixes.push('Leave ten seconds at the end for a clear takeaway.');
   const tips = {
     Accuracy:'Check each technical term or claim against the reference before rehearsing.',
@@ -39,7 +40,7 @@ export function summarise(results) {
   const average = pick => round1(results.reduce((sum,r)=>sum+pick(r),0)/results.length);
   const sum = k => results.reduce((n,r)=>n+r.delivery[k],0);
   const scores = Object.fromEntries(dimensions.map(k=>[k, average(r=>r.scores[k])]));
-  const stats = {words:sum('words'), fillers:sum('fillers'), seconds:sum('seconds'), limit:sum('limit'),
+  const stats = {words:sum('words'), fillers:sum('fillers'), seconds:sum('seconds'), limit:sum('limit'), pace:results.at(-1)?.delivery.pace,
     wpm:sum('speechSeconds') && sum('spokenWords') ? wpm(sum('spokenWords'),sum('speechSeconds')) : null};
   stats.confidence = confidence(stats);
   const strongest = results.filter(r=>!r.skipped && r.answer.trim()).sort((a,b)=>b.score-a.score)[0];
@@ -51,12 +52,13 @@ function stats(d) {
   const items = [['Words',d.words],['Filler words',d.fillers],['WPM',d.wpm ?? '–'],
     ['Time used',time(d.seconds)+' / '+time(d.limit)]];
   if (conf !== null && conf !== undefined) items.push(['Confidence', conf + '/10 · ' + confidenceLabel(conf)]);
-  return `<dl class="stats">${items.map(([k,v])=>`<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>`;
+  return `<dl class="stats">${items.map(([k,v])=>`<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>${paceNote(d) ? `<p class="muted small">Speaking pace: ${paceNote(d)}.</p>` : ''}`;
 }
 function dimensionsList(scores) {
   return `<dl class="stats dimensions">${dimensions.map(k=>`<div><dt>${k}</dt><dd>${scores[k]}<small> / 10</small></dd></div>`).join('')}</dl>`;
 }
 export const correctAnswer = r => r.ideal || r.question.modelAnswer;
+const another = r => r.question.alternate;
 const rewritten = r => r.mode === 'AI' && !r.referenceOnly && r.better && r.better !== correctAnswer(r);
 export function verdict(r) {
   if (r.note) return r.note;
@@ -81,6 +83,7 @@ function answerHelp(r) {
     <h3>Correct answer</h3>
     <p class="example">${esc(correctAnswer(r))}</p>
     <p class="muted small">${r.ideal ? 'AI model answer' : 'Model answer'}${/\[/.test(correctAnswer(r)) ? ' · Replace the [brackets] with your own details.' : ''}</p>
+    ${another(r) ? `<details><summary>Another good answer ${icon('down')}</summary><p class="example">${esc(another(r))}</p></details>` : ''}
     ${r.question.tip ? `<p class="small"><strong>How to answer:</strong> ${esc(r.question.tip)}</p>` : ''}</div>
     ${learnBlock(r)}
     ${rewritten(r) ? `<h3>Your answer, improved</h3><p class="example">${esc(r.better)}</p>
@@ -153,7 +156,7 @@ export function report(session) {
 }
 
 function deliveryText(d) {
-  return `${d.words} words · ${d.fillers} fillers · ${d.wpm === null ? 'pace not measured' : d.wpm+' WPM'} · ${time(d.seconds)} of ${time(d.limit)}`;
+  return `${d.words} words · ${d.fillers} fillers · ${d.wpm === null ? 'pace not measured' : d.wpm+' WPM ('+paceNote(d).toLowerCase().replace('wpm','WPM')+')'} · ${time(d.seconds)} of ${time(d.limit)}`;
 }
 const scoreText = scores => dimensions.map(k=>k+' '+scores[k]+'/10').join(' · ');
 const quote = text => String(text).replace(/[<>]/g, ch=> ch === '<' ? '&lt;' : '&gt;').replace(/^/gm,'> ');
@@ -176,6 +179,7 @@ export function markdown(session) {
       quote(r.question.q),scoreText(r.scores),deliveryText(r.delivery),...(r.body ? [bodyText(r.body)] : []),'### Your answer',quote(r.answer||'Skipped'),
       '**Covered** — '+(r.covered.join(', ')||'None'),'**Missed** — '+(r.missed.join(', ')||'None'),
       verdict(r),'### Correct answer',quote(correctAnswer(r)),
+      ...(another(r) ? ['### Another good answer',quote(another(r))] : []),
       ...(rewritten(r) ? ['### Your answer, improved',quote(r.better)] : [])])].join('\n\n')+'\n';
 }
 

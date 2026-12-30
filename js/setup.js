@@ -1,5 +1,6 @@
 import {icon, escapeHTML as esc, dateLabel, downloadMarkdown} from './ui.js';
 import {trend} from './charts.js';
+import {compare, measures, rolesIn} from './history.js';
 import {loadProgress, practiceLine} from './storage.js';
 import {readResume} from './resume.js';
 import {localProfile, levelFor, packFor, packs} from './roles.js';
@@ -132,6 +133,7 @@ function renderSheet(container, title, questions) {
     <button class="secondary" data-action="print">${icon('print')}Print</button></div></div>
     ${sheet.map((item,i)=>`<article><h3>${i+1}. ${esc(item.q)}</h3>
       <p><b>Correct answer</b> ${esc(item.modelAnswer)}</p>
+      ${item.alternate ? `<p><b>Another good answer</b> ${esc(item.alternate)}</p>` : ''}
       <p class="muted"><b>How to answer</b> ${esc(item.tip)}</p></article>`).join('')}`;
   container.querySelector('#save-sheet').onclick = ()=>downloadMarkdown(studyMarkdown(title,sheet),'ZapInterview-study-sheet');
 }
@@ -504,6 +506,24 @@ export function bindSetup(form, options, start, draft) {
   return {updateOptions,hasInput,draft:takeDraft,dispose:()=>{ request?.abort(); plan?.controller.abort(); }};
 }
 
+const signed = n => (n > 0 ? '+' : n < 0 ? '−' : '') + Math.abs(n).toFixed(1);
+export function comparison(history, view = {}) {
+  const {role = '', measure = 'Overall'} = view;
+  const {sessions, rows, points} = compare(history, view);
+  const shown = points.slice(0,12);
+  return `<div class="compare-chart"><p class="muted small">${esc(measure)} score · ${shown.length > 1 ? `last ${shown.length} sessions, oldest to newest` : shown.length ? 'one session so far. Finish another to see your trend' : 'not recorded for these sessions'}</p>
+      ${shown.length ? trend(shown) : ''}</div>
+    <table class="score-table"><thead><tr><th scope="col">Score</th><th scope="col">First</th><th scope="col">Latest</th><th scope="col">Change</th></tr></thead>
+      <tbody>${rows.map(r=>`<tr ${r.name === measure ? 'class="chosen"' : ''}><th scope="row">${r.name}</th><td>${r.first}</td><td>${r.latest}</td>
+        <td class="${r.change > 0 ? 'up' : r.change < 0 ? 'down' : ''}">${r.change === null ? '–' : signed(r.change)}</td></tr>`).join('')}</tbody></table>
+    ${rows.length === 1 ? '<p class="muted small">Older sessions, and Coding and Aptitude rounds, have an overall score only.</p>' : ''}
+    <h3>${role ? esc(role)+' · ' : ''}${sessions.length} session${sessions.length === 1 ? '' : 's'}</h3>
+    ${sessions.map(s=>`<details class="past"><summary><span>${esc(s.role)}<small>${dateLabel(s.date)} · ${esc(s.round)} · ${s.count} question${s.count === 1 ? '' : 's'}</small></span>
+      <strong>${s.score}/10</strong>${icon('down')}</summary>
+      <ol>${s.breakdown.map(row=>`<li>${esc(row.category)} — ${row.skipped ? 'Skipped' : row.score+'/10'}</li>`).join('')}</ol></details>`).join('')}`;
+}
+const choices = (list, selected) => list.map(([value,label])=>`<option value="${esc(value)}" ${value === selected ? 'selected' : ''}>${esc(label)}</option>`).join('');
+
 export function progress(full = true) {
   const saved = loadProgress();
   const {history,queue} = saved;
@@ -521,9 +541,11 @@ export function progress(full = true) {
     <p class="muted">${due ? due+' due today' : 'Next review on '+dateLabel(queue[0].due)} · Scores below 7 return for spaced practice.</p></div>
     <button class="secondary" data-action="due">${due ? 'Practise due questions' : 'Practise early'}</button></div>` : ''}
     ${full ? `<section><h2>Past sessions</h2>
-    ${history.map(s=>`<details class="past"><summary><span>${esc(s.role)}<small>${dateLabel(s.date)} · ${esc(s.round)} · ${s.count} question${s.count === 1 ? '' : 's'}</small></span>
-      <strong>${s.score}/10</strong>${icon('down')}</summary>
-      <ol>${s.breakdown.map(row=>`<li>${esc(row.category)} — ${row.skipped ? 'Skipped' : row.score+'/10'}</li>`).join('')}</ol></details>`).join('')}
+    <div class="history-filters"><div><label for="history-role">Role</label>
+      <select id="history-role">${choices([['','All roles'],...rolesIn(history).map(r=>[r,r])],'')}</select></div>
+      <div><label for="history-measure">Compare</label>
+      <select id="history-measure">${choices(measures.map(m=>[m,m === 'Overall' ? 'Overall score' : m]),'Overall')}</select></div></div>
+    <div id="comparison" aria-live="polite">${comparison(history)}</div>
     <div class="row"><span class="small muted">Saved on this browser only. Answer text is excluded.</span>
     <button class="link" data-action="clear">Clear history</button></div></section>` : ''}
   </section>`;

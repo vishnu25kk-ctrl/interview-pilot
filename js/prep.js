@@ -119,6 +119,7 @@ export function studySheet(questions) {
   return questions.map(question=>({
     q:question.options ? `${question.q} (${question.options.join(' / ')})` : question.statement ? `${question.q}: ${question.statement}` : question.q,
     modelAnswer:question.modelAnswer,
+    ...(question.alternate && {alternate:question.alternate}),
     tip:question.tip || (question.behavioural
       ? 'Use STAR. Describe the situation, your task, what you did and the result.'
       : 'Give a concrete example. Cover ' + labels(question).join(', ') + '.')
@@ -129,6 +130,7 @@ export function studyMarkdown(title, sheet) {
   const plain = text=>text.replaceAll('<','&lt;').replaceAll('>','&gt;').replace(/\s+/g,' ');
   return ['# Study sheet — '+plain(title), ...sheet.flatMap((item,i)=>[
     `## ${i+1}. ${plain(item.q)}`, '**Correct answer**', plain(item.modelAnswer),
+    ...(item.alternate ? ['**Another good answer**', plain(item.alternate)] : []),
     '**How to answer**', plain(item.tip)
   ])].join('\n\n')+'\n';
 }

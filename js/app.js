@@ -1,8 +1,8 @@
 import {assess, endsAI, sharedReady, tailor, topUp, withShared} from './ai.js';
-import {answerMethod, attemptLabel, bestAttempt, canFollowUpOffline, countWords, delivery, offlineFollowUp, offlineScore} from './scoring.js';
-import {answerAudio, canListen, canSpeak, languages, listen, meter, speak} from './speech.js';
+import {answerMethod, attemptLabel, bestAttempt, canFollowUpOffline, countWords, delivery, offlineFollowUp, offlineScore, paces} from './scoring.js';
+import {answerAudio, canListen, canSpeak, accents, languages, listen, meter, speak} from './speech.js';
 import {loadSettings, saveSettings, loadProgress, saveSession, clearProgress, pauses, weakThreshold} from './storage.js';
-import {setup, progress, bindSetup} from './setup.js';
+import {setup, progress, comparison, bindSetup} from './setup.js';
 import {methodTag, review, report, download, setVideoLanguage} from './report.js';
 import {escapeHTML as esc, icon, time} from './ui.js';
 import {learnFor, learnTopic, suggestions, videoLanguages, videoLanguageFor} from './learn.js';
@@ -19,6 +19,8 @@ const settings = $('#settings');
 const prefs = $('#prefs').elements;
 prefs.language.innerHTML = Object.entries(languages).map(([code,name])=>`<option value="${code}">${esc(name)}</option>`).join('');
 prefs.pause.innerHTML = pauses.map(n=>`<option value="${n}">${n} seconds</option>`).join('');
+prefs.pace.innerHTML = Object.entries(paces).map(([name,[low,high]])=>`<option value="${name}">${name} · ${low}–${high} words a minute</option>`).join('');
+prefs.accent.innerHTML = Object.entries(accents).map(([code,name])=>`<option value="${code}">${name}</option>`).join('');
 // saved = what the visitor chose; options = the same, plus the free shared AI when it is available.
 let saved = loadSettings(), shared = false, options = saved;
 setVideoLanguage(options.language);
@@ -153,6 +155,8 @@ function openSettings() {
   prefs.provider.value = saved.provider;
   prefs.language.value = options.language;
   prefs.pause.value = options.pause;
+  prefs.pace.value = options.pace;
+  prefs.accent.value = options.accent;
   providerChange();
   for (const key of ['read','voice','handsFree','followUp','video','free']) prefs[key].checked = Boolean(saved[key]);
   $('#settings-error').textContent = '';
@@ -178,7 +182,8 @@ $('#face-file').addEventListener('change', async event => {
 $('#prefs').addEventListener('submit', event => {
   event.preventDefault();
   const updated = {provider:prefs.provider.value, key:prefs.key.value.trim(), free:prefs.free.checked, read:prefs.read.checked,
-    voice:prefs.voice.checked, pause:Number(prefs.pause.value), handsFree:prefs.handsFree.checked, followUp:prefs.followUp.checked, video:prefs.video.checked, language:prefs.language.value};
+    voice:prefs.voice.checked, pause:Number(prefs.pause.value), handsFree:prefs.handsFree.checked, followUp:prefs.followUp.checked, video:prefs.video.checked, language:prefs.language.value,
+    pace:prefs.pace.value, accent:prefs.accent.value};
   const optedIn = updated.free && !updated.key && (!saved.free || Boolean(saved.key));
   let persistent = true;
   try { saveSettings(updated); }
@@ -214,9 +219,9 @@ $('#confirm').addEventListener('close', event => {
   confirmation = null;
 });
 
-function begin(questions, role, round, feedback = 'each', {style = 'Standard', adaptive = false, level = 2} = {}) {
+function begin(questions, role, round, feedback = 'each', {style = 'Standard', adaptive = false, level = 2, title} = {}) {
   closeCamera();
-  session = {questions, role, round, results:[], index:0, feedback, style, adaptive, level, spare:[], practical:Boolean(questions[0]?.kind), offline:Boolean(questions[0]?.kind), followUps:0, notice:'', ...voicePreferences()};
+  session = {questions, role, job:title, round, results:[], index:0, feedback, style, adaptive, level, spare:[], practical:Boolean(questions[0]?.kind), offline:Boolean(questions[0]?.kind), followUps:0, notice:'', ...voicePreferences()};
 }
 function voicePreferences() {
   return {read:canSpeak && options.read, voice:canListen && options.voice, handsFree:canListen && options.handsFree, video:canVideo && options.video};
@@ -324,7 +329,7 @@ async function start(config, questions, resume, job, failure, prepared) {
 }
 
 function retry(questions, role) {
-  begin(questions, role, 'Review', defaults.feedback, {style:session?.style ?? defaults.style});
+  begin(questions, role, 'Review', defaults.feedback, {style:session?.style ?? defaults.style, title:session?.role === role ? session.job : undefined});
   ready();
 }
 
@@ -568,7 +573,7 @@ function readQuestion(current) {
     if (turn !== current || current.submitted) return;
     if (notice) $('#mic-notice').textContent = notice;
     if (!current.mic) beginAnswer(current);
-  }), current.question.personal || current.question.generated, styleOf(session.style));
+  }), current.question.personal || current.question.generated, {...styleOf(session.style), accent:options.accent});
 }
 function repeatQuestion() {
   const current = turn;
@@ -711,7 +716,7 @@ async function submit(skip = false, expired = false) {
   input.readOnly = true;
   main.querySelectorAll('button, input').forEach(el=>{el.disabled=true;});
   const answer = skip ? '' : input.value.trim();
-  const metrics = delivery(answer,seconds,question.timeSec,skip ? 0 : current.speechSeconds,skip ? 0 : current.spokenWords);
+  const metrics = delivery(answer,seconds,question.timeSec,skip ? 0 : current.speechSeconds,skip ? 0 : current.spokenWords,options.pace);
   const body = answer && session.video ? camera?.finish() : null;
   const record = {question, answer, delivery:metrics, skipped:!answer, expired, method:answer ? answerMethod(current) : null, ...(body ? {body} : {})};
   let feedback;
@@ -896,7 +901,9 @@ main.addEventListener('input',event=>{
 prefs.provider.addEventListener('change',providerChange);
 main.addEventListener('change',event=>{
   const input = event.target;
-  if (input.id === 'ready-read') session.read = input.checked;
+  if (input.id === 'history-role' || input.id === 'history-measure')
+    $('#comparison').innerHTML = comparison(loadProgress().history, {role:$('#history-role').value, measure:$('#history-measure').value});
+  else if (input.id === 'ready-read') session.read = input.checked;
   else if (input.id === 'ready-hands') session.handsFree = input.checked;
   else if (input.id === 'ready-video') {
     session.video = input.checked;

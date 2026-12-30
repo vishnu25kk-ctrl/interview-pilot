@@ -60,14 +60,22 @@ export function answerAudio(onClip, onStream = () => {}) {
 
 // Neural and online voices (Edge "Natural", Chrome "Google", Safari "Premium"/"Enhanced") sound far
 // more human than the default robotic voice. Prefer Indian, then US, then any English accent.
-export function pickVoice(voices = []) {
-  const english = voices.filter(v => /^en\b/i.test(v.lang ?? ''));
-  const rank = v => (/natural|neural/i.test(v.name) ? 40 : /premium|enhanced|online/i.test(v.name) ? 30 : /google/i.test(v.name) ? 20 : 0)
+export const accents = {auto:'Best available', 'en-IN':'Indian English', 'en-US':'American English', 'en-GB':'British English'};
+const hasAccent = (voice, accent) => (voice.lang ?? '').replace('_','-').toLowerCase() === accent.toLowerCase();
+export function pickVoice(voices = [], accent = 'auto') {
+  const english = voices.filter(v => /^en(?![a-z])/i.test(v.lang ?? ''));
+  const rank = v => (hasAccent(v, accent) ? 100 : 0) + (/natural|neural/i.test(v.name) ? 40 : /premium|enhanced|online/i.test(v.name) ? 30 : /google/i.test(v.name) ? 20 : 0)
     + (/en[-_]IN/i.test(v.lang) ? 3 : /en[-_]US/i.test(v.lang) ? 2 : /en[-_]GB/i.test(v.lang) ? 1 : 0);
   return english.sort((a, b) => rank(b) - rank(a))[0] ?? null;
 }
 
-export function speak(text, onDone, localOnly = false, {rate = 0.97, pitch = 1} = {}) {
+// Personal questions stay on the device, so only a local voice may read them.
+export function pickLocal(voices, accent = 'auto') {
+  const local = voices.filter(v => v.localService && /^en(?![a-z])/i.test(v.lang));
+  return local.find(v => hasAccent(v, accent)) ?? local[0];
+}
+
+export function speak(text, onDone, localOnly = false, {rate = 0.97, pitch = 1, accent = 'auto'} = {}) {
   let ended = false, limit;
   function finish(notice = '') {
     if (ended) return;
@@ -87,7 +95,7 @@ export function speak(text, onDone, localOnly = false, {rate = 0.97, pitch = 1} 
     const utterance = new SpeechSynthesisUtterance(text);
     utterance.lang = 'en-US';
     if (localOnly) {
-      const voice = speechSynthesis.getVoices().find(v=>v.localService && /^en\b/i.test(v.lang));
+      const voice = pickLocal(speechSynthesis.getVoices(), accent);
       if (!voice) {
         finish('No local English voice is available. Read this personalised question on screen.');
         return () => {};
@@ -96,7 +104,7 @@ export function speak(text, onDone, localOnly = false, {rate = 0.97, pitch = 1} 
       utterance.lang = voice.lang;
     } else {
       // Prefer the most human-sounding English voice the device has.
-      const voice = pickVoice(speechSynthesis.getVoices());
+      const voice = pickVoice(speechSynthesis.getVoices(), accent);
       if (voice) { utterance.voice = voice; utterance.lang = voice.lang; }
     }
     utterance.rate = rate;
