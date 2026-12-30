@@ -5,7 +5,7 @@ ZapInterview is a free mock interview coach for any job. It reads a resume, asks
 - **Live:** https://vishnu25kk-ctrl.github.io/interview-pilot/
 - **Codex proof:** [docs/CODEX-EVIDENCE.md](docs/CODEX-EVIDENCE.md) has session IDs, models, effort and prompts
 
-OpenAI Codex built the first version and its two largest early changes. Claude Code finished that work and built the later features. Commits made with Claude Code are marked `Co-Authored-By`.
+OpenAI Codex built the first version and its two largest early changes, then took a later feature through every lifecycle stage. Claude Code wrote the specs, launched the Codex sessions, finished that work and built most of the later features. Commits made with Claude Code are marked `Co-Authored-By`.
 
 ## Lifecycle stages
 
@@ -13,13 +13,18 @@ OpenAI Codex built the first version and its two largest early changes. Claude C
 |---|---|---|---|
 | Understand | Compared paid interview coaches to find what candidates pay for or cannot get | Claude Code | [CHANGE-2-UNIQUE.md](CHANGE-2-UNIQUE.md) |
 | Plan | Wrote the spec and two change requests, with constraints and a quality bar | Claude Code | [SPEC.md](SPEC.md), [CHANGE-1-ALL-JOBS.md](CHANGE-1-ALL-JOBS.md), [CHANGE-2-UNIQUE.md](CHANGE-2-UNIQUE.md) |
+| Understand | Mapped how an interview runs and its riskiest parts | Codex | Session 6, [understand.md](docs/codex/understand.md) |
+| Plan | Chose and planned "Finish after this question" | Codex | Session 8, [plan.md](docs/codex/plan.md) |
 | Build | First version, resume support for any job, job match, prep kit and Indian languages | Codex | Sessions 1, 3 and 5 |
+| Build | "Finish after this question" for interviews with feedback at the end | Codex | Session 9 |
 | Build | Video interview, Learn page, voice-first redesign, coding and aptitude rounds, shared AI | Claude Code | Commit history |
-| Test | Node tests and browser checks: 20 tests in session 1, 37 in session 3 | Codex | Sessions 1, 3 and 5 |
-| Test | Grew the suite to 129 tests, plus live checks in Chrome, Edge and Firefox | Claude Code | [tests/](tests/) |
-| Review | Two code reviews that found privacy, voice and data-loss problems | Codex | Sessions 2 and 4 |
-| Document | First README and its update for resumes | Codex | Sessions 1 and 3 |
+| Test | Node tests and browser checks: 20 tests in session 1, 37 in session 3, seven new tests in session 9 | Codex | Sessions 1, 3, 5 and 9 |
+| Test | Extended the suite, which reached 129 tests before session 9, plus live checks in Chrome, Edge and Firefox | Claude Code | [tests/](tests/) |
+| Review | Three code reviews that found privacy, voice, data-loss and form problems | Codex | Sessions 2, 4 and 10, [review.md](docs/codex/review.md) |
+| Document | First README and later updates | Codex | Sessions 1, 3 and 9 |
+| Deploy | Release checklist | Codex | Session 11, [RELEASE.md](docs/RELEASE.md) |
 | Deploy | GitHub Pages site and Cloudflare Worker | Claude Code | [server/](server/) |
+| Automate | Tests on every push and pull request | Codex | Session 7, [test.yml](.github/workflows/test.yml) |
 | Automate | Version stamp on every release, with a test that fails when it is stale | Claude Code | [scripts/stamp.mjs](scripts/stamp.mjs) |
 
 ## Models used inside the app

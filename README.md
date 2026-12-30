@@ -162,7 +162,9 @@ The first version of ZapInterview was built in a day with OpenAI Codex (`codex e
 4. **Change request: stand out from paid tools.** Comparing ZapInterview with commercial interview coaches showed what candidates still pay for or cannot get at all. [CHANGE-2-UNIQUE.md](CHANGE-2-UNIQUE.md) asked Codex for six features: try again with score change, answer playback, resume-to-job match, a prep kit, Indian-language answers and a practice streak. Codex wrote them test-first. Review then found that its job matcher counted ordinary words such as "Summary" and "Highly" as skills, split "Machine Learning" and listed "BI" next to "Power BI". These were fixed with regression tests.
 5. **Later additions with Claude Code.** After the Codex build, the video interview with body-language feedback, the Learn page of free courses and videos, sessions of up to 1000 questions, the voice-first redesign, the coding and aptitude rounds, interviewer styles, adaptive difficulty and the shared AI server were built with the Claude Code AI assistant, with the same test-first approach and live browser checks.
 
-The result: 129 passing tests, a live site, and an app that a nurse, a teacher or a Power BI developer can each use in under a minute, in their own language.
+6. **One feature through the whole lifecycle.** Codex read the code, planned "Finish after this question", built it, reviewed it in a separate session, fixed what the review found, and added automatic tests on GitHub. The [Codex Evidence Pack](docs/CODEX-EVIDENCE.md) lists every session with its model and effort.
+
+The result: 136 passing tests, a live site, and an app that a nurse, a teacher or a Power BI developer can each use in under a minute, in their own language.
 
 ## Roadmap
 
