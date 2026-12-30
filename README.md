@@ -6,7 +6,9 @@ ZapInterview is a browser-based mock interview coach for any occupation or caree
 
 Built for the GeeksforGeeks × OpenAI **Build with Codex** contest.
 
-**[▶ Try it live](https://vishnu25kk-ctrl.github.io/interview-pilot/)** · [Codex evidence](docs/CODEX-EVIDENCE.md) · [75-second demo of the first version](docs/demo.mp4) · no sign-up or API key needed
+**[▶ Try it live](https://vishnu25kk-ctrl.github.io/interview-pilot/)** · [Codex evidence](docs/CODEX-EVIDENCE.md) · [52-second practice demo](docs/demo.mp4) · no sign-up or API key needed
+
+The demo uses the fictional teacher profile and a typed answer with offline scoring. The screenshots show the optional shared AI mode.
 
 ![ZapInterview setup screen](docs/screenshot.png)
 
@@ -20,22 +22,22 @@ Candidates need a way to rehearse answers out loud, see what they missed and try
 
 **What it does**
 
-- **Resume-first:** drop a PDF, Word, TXT or Markdown resume. It is parsed in the browser and the role, experience and skills are detected for you to confirm or edit.
+- **Resume upload** supports PDF, DOCX, TXT and Markdown. The browser reads the file and suggests a role, experience level and skills for you to check.
 - **Any job:** 155 built-in questions across 12 role packs, resume-based templates, and an "Other" option for any title. With AI on, questions are generated from your own resume and the job description.
 - **Feels like a real interview:** questions are read aloud, you answer by speaking against a timer with live captions, your answer is submitted when you stop talking, and a follow-up is asked when an answer is shallow.
 - **Coding round:** 26 problems (17 algorithm, 9 SQL) with a code editor. Write JavaScript, Python or SQL, run the examples, then submit against hidden tests. Code runs only in your browser, in a worker that stops endless loops.
 - **Aptitude round:** timed quantitative, logical and verbal multiple-choice questions for campus placements, with full working for every answer. Most are generated with calculated answers, so long sessions do not run out.
 - **Choose your interviewer:** Friendly, Standard or Tough changes the tone, the time and how often you are probed. The scoring standard stays the same.
 - **Difficulty that adapts:** questions step up after a strong answer and down after a weak one. Turn it off to stay at one level.
-- **Coaching, not just a score:** accuracy, depth, structure (STAR) and communication, covered and missed points, a "say it better" rewrite that never invents experience, plus filler words and speaking pace.
+- **Answer feedback** covers accuracy, depth, structure (STAR) and communication. Review missed points, check suggested wording against your experience and track filler words and speaking pace.
 - **Gets you better over time:** a report with a radar chart and the top three fixes, Markdown and PDF export, history, and spaced repetition for weak questions.
 - **Shows the correct answer:** every question ends with a verdict, a full correct answer and a how-to-answer tip, so a wrong answer still teaches you something.
 - **Try again:** re-answer the same question straight away and see your improvement ("Attempt 2 · 7.7/10, +7.4"). The report keeps your best attempt.
-- **Listen to your answer:** voice answers are recorded in memory only, so you can hear yourself, then they are discarded. Nothing is saved or uploaded.
+- **Answer playback** keeps a temporary recording in memory so you can hear yourself. Browser speech recognition may process audio online, and AI scoring sends the transcript to the selected provider.
 - **Job match:** paste a job description to see a match score, the skills you already show and the ones you are missing, then get questions on those gaps.
 - **Prep kit:** a "Tell me about yourself" pitch built from your resume, five smart questions to ask the interviewer for your field, and a printable study sheet of every question with its correct answer.
 - **Answer in your language:** speak in English (India, US or UK), Hindi, Tamil, Telugu, Kannada, Malayalam, Marathi or Bengali. With AI on, the answer is judged on meaning and feedback comes back in simple English.
-- **Any number of questions:** type anything from 1 to 1000, for example 500, and you get exactly that many. With AI on, large sets are generated in batches with no repeats. Without AI, every different built-in and resume-based question comes first, then the rest return as labelled "Practice again" rounds in a new order. Finish early in either feedback mode. Only submitted and skipped questions count toward your score.
+- **Interview length** ranges from 1 to 1,000 questions. With AI on, the app requests large sets in batches. Without AI, every different built-in and resume-based question comes first, then the rest return as labelled "Practice again" rounds in a new order. Finish early in either feedback mode. Only submitted and skipped questions count toward your score.
 - **Learn for free:** a Learn page gives 30+ free links for any skill: ad-free courses from 40+ trusted sites (Microsoft Learn, Kaggle, Khan Academy, freeCodeCamp, MIT OpenCourseWare, Harvard CS50, NPTEL, SWAYAM, Cisco, Google, AWS and more), YouTube full courses, playlists, interview questions and projects in 29 listed languages or any language you type, official university and vendor YouTube channels, and free-to-audit courses on Coursera, edX and Class Central. Missing job skills and weak answers link straight to it.
 - **Video interview with body-language feedback:** turn on Video interview and the ZapInterview AI interviewer asks each question aloud in a video-call layout next to your webcam. Face tracking (Google MediaPipe, running only in your browser) gives live hints and a body-language score for each answer: eye contact, face in view, centring, head steadiness, head level, smiling and lighting, with tips. No video is recorded or uploaded. If face tracking cannot load, a basic mode still checks lighting and movement. You can upload your own interviewer photo in Settings (kept only in your browser); the app picks the most natural voice your device has (for example Edge "Natural" or Chrome "Google" voices); and face tracking downloads in the background as soon as video mode is chosen.
 - **Practice streak:** "🔥 3-day practice streak · 12 sessions · best score 7.4" keeps you coming back.
